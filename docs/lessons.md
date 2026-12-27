@@ -14,3 +14,10 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A Mac can sleep for the whole week.** Counting from the arrival alone would clear everything at the next start, without the promised warning.
   → A capture goes a day after the warning at the earliest. (`aMacAsleepForWeeksStillWarnsADayAhead`)
 - **A capture dragged back to the Desktop would be caught again,** because it is new and marked. → Puddle's own note stays on the file. (`whatWasDraggedOutIsNotCaughtAgain`)
+- **The free initialiser of a public struct isn't public.** `Pond.Tended()` worked in the tests, which use `@testable`, and failed in the app. Linux never compiles the app, so nobody saw it there.
+  → Write `public init` on every public struct that the app makes itself, and build on a Mac before calling something done.
+- **A folder doesn't say when a file in it is marked.** An attribute added after the file arrived, or a file that grows, gives no event (tried with `FolderWatch`). Then a capture would wait
+  for the next look, up to 15 minutes. Whether macOS ever marks one late is a guess. → Look once more 5 seconds after a change. A recording that is marked later than that still waits.
+- **Sample pictures told a wrong story.** The welcome picture had captures in the puddle, every row said "now", and buttons looked grey because the window isn't in front.
+  → Give samples real ages, show somebody new an empty puddle, and set `controlActiveState` to `.key`.
+- **More pixels didn't make the pictures sharper.** `cacheDisplay` into a bitmap of twice the size only enlarges text that a window off screen already drew at 1x. → They stay at 1x.

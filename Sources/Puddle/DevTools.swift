@@ -88,15 +88,17 @@ enum Picture {
             ("Screenshot 2026-12-27 at 10.15.30.png", 0, .systemTeal), ("Checkout error with a rather long name that has to be shortened.png", 2.2, .systemOrange),
             ("Screenshot 2026-12-22 at 18.40.02.png", 4.5, .systemIndigo), ("Screenshot 2026-12-20 at 09.12.44.png", 6.2, .systemPink),
         ]
-        for (name, age, color) in samples {
+        // Somebody new has nothing in the puddle yet.
+        for (name, age, color) in isNew ? [] : samples {
             guard let made = try? box.make(name, color: color) else { return false }
+            try? FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -age * Drying.day)], ofItemAtPath: made)
             _ = try? box.pond.add(made, now: Date(timeIntervalSinceNow: -age * Drying.day))
         }
         if !isNew { settings.set(Date.now, forKey: "turnedOn"); settings.set(true, forKey: "paused") }
         let state = AppState(pond: box.pond, settings: settings, notices: nil)
         // Never looks at the real folder that captures are saved in.
         state.showSample((try? box.pond.look(now: .now)) ?? [])
-        let view = NSHostingView(rootView: PanelView(state: state).background(Color(nsColor: .windowBackgroundColor)))
+        let view = NSHostingView(rootView: PanelView(state: state).background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         window.contentView = view

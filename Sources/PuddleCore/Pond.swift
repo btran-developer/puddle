@@ -110,6 +110,8 @@ public struct Pond: Sendable {
         public var warned: [String] = []
         public var dried: [String] = []
         public var failed: [String] = []
+
+        public init() {}
     }
 
     /// Warns about what is nearly dry, and moves what is dry to the Trash.

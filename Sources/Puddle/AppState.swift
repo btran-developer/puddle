@@ -20,6 +20,7 @@ final class AppState {
     @ObservationIgnored private var isLooking = false
     @ObservationIgnored private var looksAgain = false
     @ObservationIgnored private var soon: Task<Void, Never>?
+    @ObservationIgnored private var secondLook: Task<Void, Never>?
 
     init(pond: Pond, settings: UserDefaults, notices: Notices?) {
         self.pond = pond
@@ -93,7 +94,17 @@ final class AppState {
 
     private func watch(_ folders: [String]) {
         for path in watches.keys where !folders.contains(path) { watches[path] = nil }
-        for path in folders where watches[path]?.isAlive != true { watches[path] = FolderWatch(path) { [weak self] in self?.refresh() } }
+        for path in folders where watches[path]?.isAlive != true { watches[path] = FolderWatch(path) { [weak self] in self?.folderChanged() } }
+    }
+
+    /// A folder says when a file arrives, but not when macOS marks it as a capture afterwards. So this looks once more a little later.
+    private func folderChanged() {
+        refresh()
+        secondLook?.cancel()
+        secondLook = Task {
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { refresh() }
+        }
     }
 
     // MARK: Doing
