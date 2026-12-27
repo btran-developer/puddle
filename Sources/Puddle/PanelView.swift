@@ -32,6 +32,7 @@ struct PanelView: View {
             footer
         }
         .frame(width: 360)
+        .background(TipsAlways())
     }
 
     private var header: some View {
@@ -122,7 +123,7 @@ struct PanelView: View {
                 Divider()
                 Button("Quit Puddle") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: { Image(systemName: "ellipsis.circle") }
-                .menuIndicator(.hidden).fixedSize().accessibilityLabel("More")
+                .menuIndicator(.hidden).fixedSize().help("Pause, open at login, agents and quit").accessibilityLabel("More")
         }
         .buttonStyle(.borderless).menuStyle(.borderlessButton).padding(.horizontal, 12).padding(.vertical, 8)
     }
@@ -147,6 +148,19 @@ private struct AgentsMenu: View {
             }
         }
     }
+}
+
+/// Shows tooltips also while another app is in front, which is the usual state for a menu bar window. macOS leaves them out otherwise.
+struct TipsAlways: NSViewRepresentable {
+    final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.allowsToolTipsWhenApplicationIsInactive = true
+        }
+    }
+
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ view: Finder, context: Context) {}
 }
 
 struct Notice: View {
@@ -202,11 +216,11 @@ private struct Row: View {
             Spacer(minLength: 0)
             if capture.takesPins {
                 Button { state.pin(capture) } label: { Image(systemName: "mappin.and.ellipse") }
-                    .buttonStyle(.borderless).help("Pin notes to this picture").accessibilityLabel("Pin notes to \(capture.name)")
+                    .buttonStyle(.borderless).help("Pin notes to this screenshot").accessibilityLabel("Pin notes to \(capture.name)")
                     .opacity(isHovered || capture.pins != nil ? 1 : 0.35)
             }
             Button { state.copy(capture) } label: { Image(systemName: "doc.on.doc") }
-                .buttonStyle(.borderless).help("Copy").accessibilityLabel("Copy \(capture.name)")
+                .buttonStyle(.borderless).help(capture.kind == .screenshot ? "Copy this screenshot" : "Copy this recording").accessibilityLabel("Copy \(capture.name)")
                 .opacity(isHovered ? 1 : 0.35)
             if !capture.isKept { Button("Keep") { state.keep(capture) }.controlSize(.small).accessibilityLabel("Keep \(capture.name)") }
         }

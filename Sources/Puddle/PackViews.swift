@@ -91,12 +91,12 @@ private struct PackView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Button(action: back) { Image(systemName: "chevron.left") }.buttonStyle(.borderless).help("All packs").accessibilityLabel("All packs")
+                Button(action: back) { Image(systemName: "chevron.left") }.buttonStyle(.borderless).help("Back to all packs").accessibilityLabel("All packs")
                 Text(pack.name).font(.headline).lineLimit(1).truncationMode(.middle).help(pack.name)
                 Text(pack.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
                 Menu { PackMenu(state: state, pack: pack) } label: { Image(systemName: "ellipsis.circle") }
-                    .menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize().accessibilityLabel("More for this pack")
+                    .menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize().help("Collect, save a report or throw this pack away").accessibilityLabel("More for this pack")
             }
             if pack.items.isEmpty {
                 Text(pack.path == state.collectingPath ? "Take a screenshot or a recording. It comes in here." : "Nothing in this pack.")

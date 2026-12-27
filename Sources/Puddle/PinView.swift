@@ -74,7 +74,7 @@ struct PinView: View {
                                 .onAppear { if board.chosen == pin.id { writing = pin.id } }
                                 .accessibilityLabel("Note \(number)")
                             Button { board.remove(pin.id) } label: { Image(systemName: "xmark.circle.fill") }
-                                .buttonStyle(.borderless).foregroundStyle(.tertiary).padding(.top, 3).help("Remove").accessibilityLabel("Remove note \(number)")
+                                .buttonStyle(.borderless).foregroundStyle(.tertiary).padding(.top, 3).help("Remove this note").accessibilityLabel("Remove note \(number)")
                         }
                     }
                 }
