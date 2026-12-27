@@ -42,6 +42,7 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **An agent was told that Puddle is closed while it was open,** because Puddle took no new request until its question about another agent was answered. → Take a request the moment it comes, and answer
   it when its turn comes. Nothing catches this: it needs two agents and a real question. (`AgentDesk.answerAll`)
 - **A pull request on top of another merges into that one's branch, not into `main`.** After the first was merged, the next still pointed at its old branch. → Point the next one at `main` right away.
+- **GitHub can call a stacked pull request conflicted when it isn't.** After the ones below it were merged, it said "dirty" while git merged `main` without a conflict. → Merge `main` into the branch and push.
 - **A `hashValue` of `Data` says nothing about whether two pictures are the same.** It covers only the first bytes, so a test found that the menu bar label never changed, though it did. → Compare the data itself,
   and doubt a test that gives the same answer for everything.
 - **The menu bar label is drawn again after every look,** also when nothing in it changed. → `MenuBarFrog` keeps each icon it made. There are only seven.
