@@ -47,6 +47,7 @@ final class AppState {
     var kept: [Capture] { look.captures.filter(\.isKept) }
     var nearlyDry: Int { drying.count { $0.daysLeft(now: .now).map(Drying.stage) == .nearlyDry } }
     var sourceName: String { FileManager.default.displayName(atPath: look.source) }
+    var scenery: Scenery { turnedOn == nil ? .hello : Scenery(drying: drying.count, nearlyDry: nearlyDry) }
     var greeting: String { turnedOn == nil ? Voice.hello : Voice.greeting(drying: drying.count, nearlyDry: nearlyDry, kept: kept.count) }
 
     func captures(kept isKept: Bool, matching query: String) -> [Capture] {

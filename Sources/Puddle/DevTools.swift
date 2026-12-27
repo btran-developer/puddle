@@ -100,7 +100,7 @@ enum SelfCheck {
 
 /// A picture of the window with made-up captures, without showing it.
 enum Picture {
-    static func take(to path: String, isDark: Bool, isNew: Bool, query: String) -> Bool {
+    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, query: String) -> Bool {
         NSApplication.shared.setActivationPolicy(.prohibited)
         guard let box = try? Sandbox(), let settings = UserDefaults(suiteName: "dev.btran.puddle.picture") else { return false }
         defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.picture") }
@@ -109,7 +109,7 @@ enum Picture {
             ("Screenshot 2026-12-22 at 18.40.02.png", 4.5, .systemIndigo), ("Screenshot 2026-12-20 at 09.12.44.png", 6.2, .systemPink),
         ]
         // Somebody new has nothing in the puddle yet.
-        for (name, age, color) in isNew ? [] : samples {
+        for (name, age, color) in isNew || isEmpty ? [] : samples {
             guard let made = try? box.make(name, color: color) else { return false }
             try? FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -age * Drying.day)], ofItemAtPath: made)
             _ = try? box.pond.add(made, now: Date(timeIntervalSinceNow: -age * Drying.day))
