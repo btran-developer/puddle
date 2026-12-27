@@ -4,6 +4,9 @@ Native Swift 6, macOS 26 or later, SwiftPM, no dependencies.
 
 **Read `docs/lessons.md` before you change anything.** When something goes wrong, surprises you or takes a second try, add it there in the same change.
 
+- **Backlog:** what to build next is in one list, [Puddle backlog](https://claude.ai/artifact/Gu3B19ReyVxkGZGJ4WC8uZ), a sheet that Bill reorders. Without another request, take the top item that isn't waiting for Bill.
+  An item there is no go-ahead for anything that needs one. New ideas and bugs go into the list, with the next free number, and a number never changes. End a commit for an item with a line such as `Backlog: 5`,
+  and set the item to Done once it is merged. If you can't open the sheet, say so and ask, and don't guess what is on it.
 - **Where code goes:** a decision goes in `PuddleCore`, with a test. Whatever needs macOS goes in `Puddle`. `Pond` is the only code that moves captures.
 - **Files are the only record.** What somebody moves in Finder or FXer counts, so never keep a list beside them.
 - **Packs** are folders in `Packs`, with a note in a `.txt` beside what it is about. Only a person starts, finishes or throws away a pack. Stills and reports are made again when needed, in `Scratch`, and kept nowhere else.
