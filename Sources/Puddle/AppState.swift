@@ -11,9 +11,12 @@ final class AppState {
     private(set) var turnedOn: Date?
     private(set) var isPaused: Bool
     private(set) var startsAtLogin = false
+    /// The words in each capture, by path.
+    private(set) var words: [String: String] = [:]
 
     let pond: Pond
     @ObservationIgnored private let keeper: Keeper
+    @ObservationIgnored private let reader: Reader
     @ObservationIgnored private let settings: UserDefaults
     @ObservationIgnored private let notices: Notices?
     @ObservationIgnored private var watches: [String: FolderWatch] = [:]
@@ -22,18 +25,20 @@ final class AppState {
     @ObservationIgnored private var soon: Task<Void, Never>?
     @ObservationIgnored private var secondLook: Task<Void, Never>?
 
-    init(pond: Pond, settings: UserDefaults, notices: Notices?) {
+    init(pond: Pond, settings: UserDefaults, notices: Notices?, words: URL? = nil) {
         self.pond = pond
         self.settings = settings
         self.notices = notices
         keeper = Keeper(pond: pond)
+        reader = Reader(file: words)
         turnedOn = settings.object(forKey: "turnedOn") as? Date
         isPaused = settings.bool(forKey: "paused")
     }
 
     static func real() -> AppState {
+        let words = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Puddle/words.json")
         let root = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("Puddle").path
-        return AppState(pond: Pond(root: root, stamps: FileStamps(), trash: MacTrash()), settings: .standard, notices: Notices())
+        return AppState(pond: Pond(root: root, stamps: FileStamps(), trash: MacTrash()), settings: .standard, notices: Notices(), words: words)
     }
 
     // MARK: What the window shows
@@ -43,6 +48,10 @@ final class AppState {
     var nearlyDry: Int { drying.count { $0.daysLeft(now: .now).map(Drying.stage) == .nearlyDry } }
     var sourceName: String { FileManager.default.displayName(atPath: look.source) }
     var greeting: String { turnedOn == nil ? Voice.hello : Voice.greeting(drying: drying.count, nearlyDry: nearlyDry, kept: kept.count) }
+
+    func captures(kept isKept: Bool, matching query: String) -> [Capture] {
+        look.captures.filter { $0.isKept == isKept && Search.matches(query, name: $0.name, text: words[$0.path]) }
+    }
 
     // MARK: Looking
 
@@ -78,6 +87,7 @@ final class AppState {
         look = new
         notices?.tell(warned: new.warned, dried: new.dried)
         watch([pond.captures, pond.kept] + (turnedOn != nil && !new.isLockedOut ? [new.source] : []))
+        readWords()
         guard new.isWaiting else { return }
         soon?.cancel()
         soon = Task {
@@ -86,8 +96,19 @@ final class AppState {
         }
     }
 
+    private func readWords() {
+        let captures = look.captures
+        Task {
+            guard let words = await reader.read(captures) else { return }
+            self.words = words
+            // Something came while it was reading.
+            if look.captures.map(\.path) != captures.map(\.path) { readWords() }
+        }
+    }
+
     /// For pictures: shows these without looking anywhere.
-    func showSample(_ captures: [Capture]) {
+    func showSample(_ captures: [Capture], words: [String: String]) {
+        self.words = words
         look = Keeper.Look(captures: captures, source: "/Desktop")
         isPaused = false
     }

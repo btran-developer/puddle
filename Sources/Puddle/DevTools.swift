@@ -1,6 +1,7 @@
 import AppKit
 import PuddleCore
 import SwiftUI
+import Synchronization
 
 /// A folder of its own, with a Trash that is only a folder.
 private struct Sandbox {
@@ -19,7 +20,7 @@ private struct Sandbox {
         for folder in ["/Desktop", "/Bin"] { try FileManager.default.createDirectory(atPath: root + folder, withIntermediateDirectories: true) }
     }
 
-    func make(_ name: String, isMarked: Bool = true, color: NSColor = .systemTeal) throws -> String {
+    func make(_ name: String, isMarked: Bool = true, color: NSColor = .systemTeal, text: String? = nil) throws -> String {
         let path = desktop + "/" + name
         let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 240, pixelsHigh: 168, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         NSGraphicsContext.saveGraphicsState()
@@ -27,7 +28,10 @@ private struct Sandbox {
         color.setFill()
         NSRect(x: 0, y: 0, width: 240, height: 168).fill()
         NSColor.white.withAlphaComponent(0.8).setFill()
-        for line in 0..<4 { NSRect(x: 24, y: 30 + line * 28, width: 190 - line * 30, height: 12).fill() }
+        if let text {
+            NSRect(x: 0, y: 0, width: 240, height: 168).fill()
+            (text as NSString).draw(at: NSPoint(x: 12, y: 70), withAttributes: [.font: NSFont.systemFont(ofSize: 26), .foregroundColor: NSColor.black])
+        } else { for line in 0..<4 { NSRect(x: 24, y: 30 + line * 28, width: 190 - line * 30, height: 12).fill() } }
         NSGraphicsContext.restoreGraphicsState()
         try image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
         if isMarked { _ = Attribute.write(Data([1]), Attribute.screenshot, on: path) }
@@ -39,6 +43,18 @@ private struct Sandbox {
 
 /// What the unit tests can't see: real extended attributes on a real Mac disk.
 enum SelfCheck {
+    /// Vision answers on other threads, so the main one waits for it here.
+    private static func words(in path: String) -> String {
+        let done = DispatchSemaphore(value: 0), found = Mutex("")
+        Task.detached {
+            let words = await Reader.words(in: URL(fileURLWithPath: path))
+            found.withLock { $0 = words }
+            done.signal()
+        }
+        done.wait()
+        return found.withLock { $0 }
+    }
+
     static func run() -> Bool {
         var failed = 0, passed = 0
         func check(_ what: String, _ isTrue: Bool) {
@@ -68,6 +84,8 @@ enum SelfCheck {
             check("a kept one stays", try box.pond.tend(now: start + 99 * day) == .init() && FileManager.default.fileExists(atPath: kept))
             try box.pond.letGo(kept, now: start)
             _ = try box.pond.tend(now: start + 6 * day)
+            let sign = try box.make("sign.png", isMarked: false, text: "Payment declined")
+            check("reads the words in a picture", Search.matches("payment declined", name: "", text: words(in: sign)))
             let film = box.desktop + "/Screen Recording.mov"
             try Data([1]).write(to: URL(fileURLWithPath: film))
             check("a recording without the note is left alone", try box.pond.found(in: box.desktop, isMarked: isMarked).isEmpty)
@@ -76,13 +94,13 @@ enum SelfCheck {
             check("goes when it is dry", try box.pond.tend(now: start + 7 * day).dried == ["Screenshot.png"])
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 11
+        return failed == 0 && passed == 12
     }
 }
 
 /// A picture of the window with made-up captures, without showing it.
 enum Picture {
-    static func take(to path: String, isDark: Bool, isNew: Bool) -> Bool {
+    static func take(to path: String, isDark: Bool, isNew: Bool, query: String) -> Bool {
         NSApplication.shared.setActivationPolicy(.prohibited)
         guard let box = try? Sandbox(), let settings = UserDefaults(suiteName: "dev.btran.puddle.picture") else { return false }
         defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.picture") }
@@ -99,8 +117,9 @@ enum Picture {
         if !isNew { settings.set(Date.now, forKey: "turnedOn"); settings.set(true, forKey: "paused") }
         let state = AppState(pond: box.pond, settings: settings, notices: nil)
         // Never looks at the real folder that captures are saved in.
-        state.showSample((try? box.pond.look(now: .now)) ?? [])
-        let view = NSHostingView(rootView: PanelView(state: state).background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
+        let captures = (try? box.pond.look(now: .now)) ?? []
+        state.showSample(captures, words: Dictionary(uniqueKeysWithValues: captures.map { ($0.path, $0.hasDefaultName ? "Settings" : "Checkout\nPayment declined. Try another card.") }))
+        let view = NSHostingView(rootView: PanelView(state: state, query: query).background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         window.contentView = view

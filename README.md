@@ -5,6 +5,7 @@ A Mac menu bar app that picks up your screenshots and recordings, and clears the
 - New captures move from the Desktop, or wherever macOS saves them, to `Pictures/Puddle/Captures`.
 - Unkept ones go to the Trash after 7 days, with a day's warning. Nothing is ever deleted straight away.
 - Keep moves a capture to `Pictures/Puddle/Kept`. So does dragging it there in Finder or FXer.
+- Search finds a screenshot by its name or by the words inside it, which are read on your Mac. Recordings are found by name only.
 - No account, no cloud, no internet.
 
 Build it with `scripts/build.sh`, then open `dist/current/Puddle.app`. It needs macOS 26 and Swift 6.2, and Xcode isn't needed.
