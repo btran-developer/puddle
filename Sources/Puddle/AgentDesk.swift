@@ -90,6 +90,19 @@ final class AgentDesk {
                 return .init(lines: [new])
             } catch { return .init(problem: "could not add \(path). It has to be a picture or a movie that Puddle may read") }
         }
+        if case .addToPack(let path, let note) = request.call {
+            do {
+                guard let new = try await state.addProof(path, note: note) else { return .init(problem: "the user isn't collecting a pack now. Only they can start one, in Puddle") }
+                self.note("“\(project)” added \((new as NSString).lastPathComponent) to your pack")
+                return .init(lines: [new])
+            } catch { return .init(problem: "could not add \(path). It has to be a picture or a movie that Puddle may read") }
+        }
+        if case .pack(let words) = request.call {
+            _ = await state.settled()
+            guard let pack = AgentCall.pick(words, from: state.look.packs, collecting: state.collectingPath) else { return .init(problem: "no such pack") }
+            self.note("“\(project)” got the pack \(pack.name)")
+            return .init(lines: [await state.text(of: pack)])
+        }
         let found = request.call.pick(from: await state.settled(), words: state.words)
         guard let first = found.first else { return .init(problem: "nothing found") }
         note(found.count == 1 ? "“\(project)” got \(first.name)" : "“\(project)” got \(found.count) captures")

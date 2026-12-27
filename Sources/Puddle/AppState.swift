@@ -13,9 +13,14 @@ final class AppState {
     private(set) var startsAtLogin = false
     /// The words in each capture, by path.
     private(set) var words: [String: String] = [:]
+    /// The path of the pack that new captures go into.
+    private(set) var collectingPath: String?
+    /// While a report or a text for an agent is being made.
+    var isHandingOver = false
 
     let pond: Pond
-    @ObservationIgnored private let keeper: Keeper
+    @ObservationIgnored let keeper: Keeper
+    @ObservationIgnored let scratch = Scratch()
     @ObservationIgnored private let reader: Reader
     @ObservationIgnored private let settings: UserDefaults
     @ObservationIgnored private let notices: Notices?
@@ -33,6 +38,7 @@ final class AppState {
         reader = Reader(file: words)
         turnedOn = settings.object(forKey: "turnedOn") as? Date
         isPaused = settings.bool(forKey: "paused")
+        collectingPath = settings.string(forKey: "collecting")
     }
 
     static func real() -> AppState {
@@ -43,7 +49,7 @@ final class AppState {
 
     // MARK: What the window shows
 
-    var drying: [Capture] { look.captures.filter { !$0.isKept } }
+    var drying: [Capture] { look.captures.filter(\.isInPuddle) }
     var kept: [Capture] { look.captures.filter(\.isKept) }
     var nearlyDry: Int { drying.count { $0.daysLeft(now: .now).map(Drying.stage) == .nearlyDry } }
     var sourceName: String { FileManager.default.displayName(atPath: look.source) }
@@ -51,7 +57,7 @@ final class AppState {
     var greeting: String { turnedOn == nil ? Voice.hello : Voice.greeting(drying: drying.count, nearlyDry: nearlyDry, kept: kept.count) }
 
     func captures(kept isKept: Bool, matching query: String) -> [Capture] {
-        look.captures.filter { $0.isKept == isKept && Search.matches(query, name: $0.name, text: words[$0.path]) }
+        look.captures.filter { $0.isKept == isKept && $0.pack == nil && Search.matches(query, name: $0.name, text: words[$0.path]) }
     }
 
     /// For agents: what is here once everything that was just taken has come in.
@@ -88,7 +94,7 @@ final class AppState {
         Task {
             repeat {
                 looksAgain = false
-                let new = await keeper.look(turnedOn: turnedOn, isPaused: isPaused)
+                let new = await keeper.look(turnedOn: turnedOn, isPaused: isPaused, collecting: collectingPath)
                 show(new)
             } while looksAgain
             isLooking = false
@@ -97,8 +103,13 @@ final class AppState {
 
     private func show(_ new: Keeper.Look) {
         look = new
+        // Only when Puddle could really look, and didn't just begin with this pack.
+        if new.sawPacks, let path = collectingPath, path == new.collecting, collecting == nil {
+            setCollecting(nil)
+            message = "The pack “\((path as NSString).lastPathComponent)” was moved or renamed, so new captures go into the puddle again."
+        }
         notices?.tell(warned: new.warned, dried: new.dried)
-        watch([pond.captures, pond.kept] + (turnedOn != nil && !new.isLockedOut ? [new.source] : []))
+        watch([pond.captures, pond.kept, pond.packs] + (collecting.map { [$0.path] } ?? []) + (turnedOn != nil && !new.isLockedOut ? [new.source] : []))
         readWords()
         guard new.isWaiting else { return }
         soon?.cancel()
@@ -111,6 +122,7 @@ final class AppState {
     private func readWords() {
         let captures = look.captures
         Task {
+            await scratch.forget(allBut: captures)
             guard let words = await reader.read(captures) else { return }
             self.words = words
             // Something came while it was reading.
@@ -119,9 +131,10 @@ final class AppState {
     }
 
     /// For pictures: shows these without looking anywhere.
-    func showSample(_ captures: [Capture], words: [String: String]) {
+    func showSample(_ captures: [Capture], packs: [Pack] = [], words: [String: String]) {
         self.words = words
-        look = Keeper.Look(captures: captures, source: "/Desktop")
+        look = Keeper.Look(captures: captures, packs: packs, source: "/Desktop")
+        collectingPath = packs.first?.path
         isPaused = false
     }
 
@@ -165,12 +178,18 @@ final class AppState {
         startsAtLogin = SMAppService.mainApp.status == .enabled
     }
 
+    func setCollecting(_ pack: String?) {
+        collectingPath = pack
+        settings.set(pack, forKey: "collecting")
+        refresh()
+    }
+
     func keep(_ capture: Capture) { change([capture.path]) { try $0.keep($1) } }
     func letGo(_ capture: Capture) { change([capture.path]) { try $0.letGo($1, now: .now) } }
     func discard(_ capture: Capture) { change([capture.path]) { try $0.discard($1) } }
     func tidy() { change(look.older) { try $0.add($1, now: .now) } }
 
-    private func change(_ paths: [String], _ change: @escaping @Sendable (Pond, String) throws -> Void) {
+    func change(_ paths: [String], _ change: @escaping @Sendable (Pond, String) throws -> Void) {
         Task {
             message = await keeper.change(paths, change)
             refresh()

@@ -54,7 +54,12 @@ nonisolated struct MacTrash: Trashing {
 /// Does everything that touches the disk, one thing at a time and never on the main thread.
 actor Keeper {
     struct Look: Sendable {
+        /// Those in packs, too.
         var captures: [Capture] = []
+        var packs: [Pack] = []
+        var sawPacks = false
+        /// What it was asked to collect in.
+        var collecting: String?
         /// Captures from before Puddle was turned on, still where macOS saved them.
         var older: [String] = []
         var source = ""
@@ -80,26 +85,31 @@ actor Keeper {
     }
 
     /// - Parameter turnedOn: Nothing while Puddle doesn't catch. Then it doesn't look at the folder at all, so macOS doesn't ask about it.
-    func look(turnedOn: Date?, isPaused: Bool) -> Look {
+    /// - Parameter collecting: the pack that new captures go into.
+    func look(turnedOn: Date?, isPaused: Bool, collecting: String?) -> Look {
         var look = Look()
+        look.collecting = collecting
         let now = Date()
         look.source = source()
         do { try pond.prepare() } catch {
             look.problems.append("Puddle can't make its folder in Pictures: \(error.localizedDescription)")
             return look
         }
-        if let turnedOn { collect(into: &look, turnedOn: turnedOn, isPaused: isPaused, now: now) }
+        if let turnedOn { collect(into: &look, turnedOn: turnedOn, isPaused: isPaused, collecting: collecting, now: now) }
         do {
             let tended = try pond.tend(now: now)
             look.warned = tended.warned.count
             look.dried = tended.dried.count
             if !tended.failed.isEmpty { look.problems.append("Could not move to the Trash: \(tended.failed.joined(separator: ", "))") }
             look.captures = try pond.look(now: now)
+            look.packs = try pond.lookAtPacks()
+            look.sawPacks = true
+            look.captures += look.packs.flatMap(\.captures)
         } catch { look.problems.append("Puddle can't read its folder: \(error.localizedDescription)") }
         return look
     }
 
-    private func collect(into look: inout Look, turnedOn: Date, isPaused: Bool, now: Date) {
+    private func collect(into look: inout Look, turnedOn: Date, isPaused: Bool, collecting: String?, now: Date) {
         let found: [Found]
         do { found = try pond.found(in: look.source) { Attribute.isCapture($0) } } catch {
             look.isLockedOut = true
@@ -110,13 +120,20 @@ actor Keeper {
         guard !isPaused else { return }
         look.isWaiting = answer.isWaiting
         for file in answer.ready {
-            do { try pond.add(file.path, now: now) } catch {
+            do {
+                // The pack can be gone since. Then the capture belongs in the puddle.
+                do { if let collecting { try pond.add(file.path, toPack: collecting); continue } } catch Pond.PackProblem.gone {}
+                try pond.add(file.path, now: now)
+            } catch {
                 look.problems.append("Could not move \((file.path as NSString).lastPathComponent): \(error.localizedDescription)")
             }
         }
     }
 
     func addCopy(of path: String) throws -> String { try pond.addCopy(of: path, now: Date()) }
+
+    func addCopy(of path: String, toPack pack: String, note: String?) throws -> String { try pond.addCopy(of: path, toPack: pack, note: note) }
+    func startPack(_ name: String) throws -> String { try pond.startPack(name) }
 
     /// Runs one change after another. Returns what went wrong.
     func change(_ paths: [String], _ change: @Sendable (Pond, String) throws -> Void) -> String? {
