@@ -18,3 +18,18 @@ Native Swift 6, macOS 26 or later, SwiftPM, no dependencies.
 - **Voice:** the frog greets and warns, in `Voice.swift`. Buttons, settings and errors use plain words.
 - **Before you finish:** `scripts/check.sh`, and `scripts/build.sh` on a Mac, which also runs `--check` in the app.
 - `Puddle --picture out.png [--dark] [--new] [--empty] [--packs] [--pack] [--search WORDS]` draws the window with made-up captures, and `Puddle --report out.pdf` a made-up pack. It doesn't touch your own.
+
+## Commits and pull requests
+
+By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), as in FXer. Older commits stay as they are, and nobody rewrites a branch for this.
+
+    fix(pins): keep the words after an empty pin
+
+    Why, and what a reader of the change should know.
+
+- `type(scope): what it does`, in small letters except for names, as an order ("add", not "added"), without a full stop, 72 characters at most. Everything else goes into the body.
+- **Types:** `feat` something new for the person, `fix` a fault that a person could meet, `perf` faster, `refactor` nothing changes for the person, `test` only checks, `docs` README, lessons or rules, `build` scripts and packaging, `ci` GitHub's checks, `chore` the rest.
+  A feature with its tests, pictures and README lines is one `feat`.
+- **Scope** is optional: one word for the part, such as `captures`, `packs`, `pins`, `compare`, `search`, `agents`, `pond`, `icon`, `menu`, `settings`.
+- `!` before the colon marks what takes something away or changes a habit, such as a renamed command: `feat(agents)!: rename puddle add to puddle hand`. The body says what people do instead.
+- A pull request's title has the same form, and so does the first line of the commit that merges it. GitHub suggests "Merge pull request …", so replace that with the title. Bringing `main` or another branch into yours keeps git's own "Merge …".
