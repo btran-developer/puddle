@@ -38,3 +38,6 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A `hashValue` of `Data` says nothing about whether two pictures are the same.** It covers only the first bytes, so a test found that the menu bar label never changed, though it did. → Compare the data itself,
   and doubt a test that gives the same answer for everything.
 - **The menu bar label is drawn again after every look,** also when nothing in it changed. → `MenuBarFrog` keeps each icon it made. There are only seven.
+- **The app's icon was a smudge of green in Finder's list,** though it looked right in large. The `.icns` was put together by hand, with its two smallest sizes as PNG (`icp4`, `icp5`), and macOS showed them in wrong colors.
+  → Make it with `scripts/icon.sh`, and look at an icon in Finder's list, too, not only in large. (`check.sh` refuses those two kinds)
+- **A detailed drawing says nothing at 16 pixels.** The frog's photo and arms ran into each other. → `PuddleSmall.svg` is only its face, for the two smallest sizes.
