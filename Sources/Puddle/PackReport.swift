@@ -40,6 +40,9 @@ enum PackReport {
             // One after another, so that a large pack doesn't fill the memory.
             let shown = await pictures(of: item, stills: stills)
             add(ItemBlock(item: item, shown: shown, isMissing: item.capture != nil && shown.isEmpty))
+            for (pin, number) in zip(item.capture?.pins?.list ?? [], 1...) {
+                for text in parts("\(number). \(pin.text)") { add(Text(text).font(.system(size: 12)).foregroundStyle(.black)) }
+            }
             for text in rest(of: item) { add(Text(text).font(.system(size: 12)).foregroundStyle(.black)) }
         }
         if !pack.others.isEmpty {
@@ -82,15 +85,11 @@ enum PackReport {
 
     @concurrent private nonisolated static func pictures(of item: Pack.Item, stills: [String: [Still]]) async -> [Shown] {
         guard let capture = item.capture else { return [] }
-        if capture.kind == .screenshot { return small(capture.url, side: 1800).map { [Shown(image: $0, clock: nil)] } ?? [] }
-        return (stills[capture.path] ?? []).compactMap { still in small(URL(fileURLWithPath: still.path), side: 900).map { Shown(image: $0, clock: still.clock) } }
-    }
-
-    private nonisolated static func small(_ picture: URL, side: Int) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(picture as CFURL, nil) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: side,
-        ] as CFDictionary)
+        if capture.kind == .screenshot {
+            guard let image = Marks.small(capture.url, side: 1800) else { return [] }
+            return [Shown(image: capture.pins.flatMap { Marks.draw($0.list, on: image) } ?? image, clock: nil)]
+        }
+        return (stills[capture.path] ?? []).compactMap { still in Marks.small(URL(fileURLWithPath: still.path), side: 900).map { Shown(image: $0, clock: still.clock) } }
     }
 
     // MARK: Blocks

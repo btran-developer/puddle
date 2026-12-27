@@ -142,7 +142,10 @@ private struct PackItemRow: View {
             case .capture(let capture, let note):
                 Thumbnail(capture: capture)
                 VStack(alignment: .leading, spacing: 3) {
-                    time
+                    HStack(spacing: 6) {
+                        time
+                        if let pins = capture.pins { Button(pins.summary) { state.pin(capture) }.buttonStyle(.borderless).font(.caption) }
+                    }
                     NoteField(prompt: "What does it show?", text: note?.text ?? "") { state.setNote($0, at: capture.path + ".txt", was: $1) }
                 }
             case .note(let note):
@@ -157,6 +160,7 @@ private struct PackItemRow: View {
         .contextMenu {
             if let capture = item.capture {
                 Button("Open") { state.open(capture) }
+                if capture.takesPins { Button("Pin Notes…") { state.pin(capture) } }
                 Button("Copy") { state.copy(capture) }
                 Button("Show in Finder") { state.reveal(capture) }
                 Divider()

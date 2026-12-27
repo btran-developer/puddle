@@ -12,14 +12,16 @@ public struct Capture: Equatable, Identifiable, Sendable {
     public let stamp: Stamp?
     /// The name of the pack it is in. There it stays.
     public let pack: String?
+    public let pins: Pins?
 
-    public init(path: String, kind: Kind, isKept: Bool, taken: Date, stamp: Stamp?, pack: String? = nil) {
+    public init(path: String, kind: Kind, isKept: Bool, taken: Date, stamp: Stamp?, pack: String? = nil, pins: Pins? = nil) {
         self.path = path
         self.kind = kind
         self.isKept = isKept
         self.taken = taken
         self.stamp = stamp
         self.pack = pack
+        self.pins = pins
     }
 
     public var id: String { path }

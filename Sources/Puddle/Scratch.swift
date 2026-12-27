@@ -8,6 +8,7 @@ actor Scratch {
     private let folder: String
     private var stills: String { folder + "/stills" }
     private var reports: String { folder + "/reports" }
+    private var markeds: String { folder + "/marked" }
 
     init(folder: String = NSTemporaryDirectory() + "dev.btran.puddle.scratch") { self.folder = folder }
 
@@ -45,8 +46,44 @@ actor Scratch {
         return all
     }
 
+    // MARK: Pictures with pins
+
+    /// After the picture and the places of its pins, so another set of pins makes another file.
+    private static func markedName(_ capture: Capture) -> String? {
+        guard let pins = capture.pins, let key = key(capture) else { return nil }
+        return key + "-" + hash(pins.list.map { "\($0.x) \($0.y)" }.joined(separator: " ")) + ".jpg"
+    }
+
+    func marked(_ capture: Capture) -> MarkedPicture? {
+        guard let pins = capture.pins, let name = Self.markedName(capture), let size = Marks.size(of: capture.url) else { return nil }
+        let path = markeds + "/" + name
+        let answer = MarkedPicture(path: path, width: size.width, height: size.height)
+        if FileManager.default.fileExists(atPath: path) { return answer }
+        guard (try? make(markeds)) != nil, let image = Marks.small(capture.url, side: 2000).flatMap({ Marks.draw(pins.list, on: $0) }),
+            let out = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+        else { return nil }
+        CGImageDestinationAddImage(out, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        return CGImageDestinationFinalize(out) ? answer : nil
+    }
+
+    func marked(_ captures: [Capture]) -> [String: MarkedPicture] {
+        Dictionary(captures.compactMap { capture in marked(capture).map { (capture.path, $0) } }) { first, _ in first }
+    }
+
+    /// Those of captures that are gone. An older set of pins stays an hour, because an agent may be about to look at it.
+    private func forgetMarked(allBut captures: [Capture]) {
+        guard let there = try? FileManager.default.contentsOfDirectory(atPath: markeds), !there.isEmpty else { return }
+        let present = Set(captures.filter(\.takesPins).compactMap(Self.key)), current = Set(captures.compactMap(Self.markedName))
+        for name in there where !name.hasPrefix(".") {
+            let path = markeds + "/" + name, key = String(name.prefix { $0 != "-" })
+            let made = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date ?? .distantPast
+            if !present.contains(key) || Date.now.timeIntervalSince(made) > 3600 && !current.contains(name) { try? FileManager.default.removeItem(atPath: path) }
+        }
+    }
+
     /// What a recording showed must not outlive it here.
     func forget(allBut captures: [Capture]) {
+        forgetMarked(allBut: captures)
         guard let there = try? FileManager.default.contentsOfDirectory(atPath: stills), !there.isEmpty else { return }
         let wanted = Set(captures.filter { $0.kind == .recording }.compactMap(Self.key))
         for name in there where !name.hasPrefix(".") && !wanted.contains(name) { try? FileManager.default.removeItem(atPath: stills + "/" + name) }
@@ -56,7 +93,11 @@ actor Scratch {
     private static func key(_ recording: Capture) -> String? {
         guard let about = try? FileManager.default.attributesOfItem(atPath: recording.path), let modified = about[.modificationDate] as? Date else { return nil }
         let text = "\(recording.path) \(about[.size] as? NSNumber ?? 0) \(modified.timeIntervalSince1970)"
-        return String(text.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }, radix: 16)
+        return hash(text)
+    }
+
+    private static func hash(_ text: String) -> String {
+        String(text.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }, radix: 16)
     }
 
     /// Each is named by its time, in thousandths of a second.

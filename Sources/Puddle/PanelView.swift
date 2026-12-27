@@ -187,11 +187,20 @@ private struct Row: View {
                     } else {
                         Text(capture.isKept ? "Kept" : "Stays, because it can't be marked")
                     }
-                    Text(capture.taken, format: .relative(presentation: .named)).foregroundStyle(.tertiary)
+                    if let pins = capture.pins {
+                        Text(pins.summary)
+                    } else {
+                        Text(capture.taken, format: .relative(presentation: .named)).foregroundStyle(.tertiary)
+                    }
                 }
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 0)
+            if capture.takesPins {
+                Button { state.pin(capture) } label: { Image(systemName: "mappin.and.ellipse") }
+                    .buttonStyle(.borderless).help("Pin notes to this picture").accessibilityLabel("Pin notes to \(capture.name)")
+                    .opacity(isHovered || capture.pins != nil ? 1 : 0.35)
+            }
             Button { state.copy(capture) } label: { Image(systemName: "doc.on.doc") }
                 .buttonStyle(.borderless).help("Copy").accessibilityLabel("Copy \(capture.name)")
                 .opacity(isHovered ? 1 : 0.35)
@@ -205,6 +214,7 @@ private struct Row: View {
         .onDrag { NSItemProvider(contentsOf: capture.url) ?? NSItemProvider() }
         .contextMenu {
             Button("Open") { state.open(capture) }
+            if capture.takesPins { Button("Pin Notes…") { state.pin(capture) } }
             Button("Copy") { state.copy(capture) }
             Button("Show in Finder") { state.reveal(capture) }
             Divider()

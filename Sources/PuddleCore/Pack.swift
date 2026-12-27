@@ -65,7 +65,8 @@ public struct Pack: Equatable, Identifiable, Sendable {
 
     /// All of it as text, with the path of each picture, and stills in place of recordings.
     /// - Parameter stills: by the path of the recording.
-    public func text(stills: [String: [Still]], timeZone: TimeZone = .current) -> String {
+    /// - Parameter marked: by the path of the picture that has pins.
+    public func text(stills: [String: [Still]], marked: [String: MarkedPicture] = [:], timeZone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         func two(_ number: Int?) -> String { (number ?? 0) < 10 ? "0\(number ?? 0)" : "\(number ?? 0)" }
@@ -81,6 +82,7 @@ public struct Pack: Equatable, Identifiable, Sendable {
                 var lines = ["## \(stamp(capture.taken)) \(capture.kind == .screenshot ? "Screenshot" : "Recording")"]
                 if let note { lines.append(note.text) }
                 lines.append("File: \(capture.path)")
+                lines += capture.pins?.lines(marked[capture.path]) ?? []
                 lines += (stills[capture.path] ?? []).map { "Still at \($0.clock): \($0.path)" }
                 blocks.append(lines.joined(separator: "\n"))
             }
@@ -110,7 +112,7 @@ extension Pond {
         let captures = try Self.files(in: path) { CaptureSign.kind(name: $0) }.map { file in
             // It was dragged here from the puddle. In a pack it stays.
             if stamps.stamp(of: file.path) != nil { _ = stamps.set(nil, on: file.path) }
-            return Capture(path: file.path, kind: file.kind, isKept: false, taken: file.made, stamp: nil, pack: name)
+            return Capture(path: file.path, kind: file.kind, isKept: false, taken: file.made, stamp: nil, pack: name, pins: pins(of: file.path))
         }
         var notes: [String: Pack.Note] = [:], others: [String] = []
         let known = Set(captures.map(\.name))

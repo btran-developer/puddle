@@ -7,6 +7,10 @@ public protocol StampKeeping: Sendable {
     func set(_ stamp: Stamp?, on path: String) -> Bool
     /// Whether it was ever here, kept ones and copies included.
     func wasHere(_ path: String) -> Bool
+    /// What is pinned to a picture, as `Pins` wrote it.
+    func pins(of path: String) -> Data?
+    /// Returns whether it is really there now, or really gone.
+    func setPins(_ data: Data?, on path: String) -> Bool
 }
 
 public protocol Trashing: Sendable {
@@ -37,11 +41,11 @@ public struct Pond: Sendable {
     /// Everything here, newest first. Gives a stamp to what somebody put into `Captures`, and takes it from what was moved to `Kept`.
     public func look(now: Date) throws -> [Capture] {
         let drying = try files(in: captures).map { file in
-            Capture(path: file.path, kind: file.kind, isKept: false, taken: file.made, stamp: stamped(file.path, now: now))
+            Capture(path: file.path, kind: file.kind, isKept: false, taken: file.made, stamp: stamped(file.path, now: now), pins: pins(of: file.path))
         }
         let safe = try files(in: kept).map { file in
             if stamps.stamp(of: file.path) != nil { _ = stamps.set(nil, on: file.path) }
-            return Capture(path: file.path, kind: file.kind, isKept: true, taken: file.made, stamp: nil)
+            return Capture(path: file.path, kind: file.kind, isKept: true, taken: file.made, stamp: nil, pins: pins(of: file.path))
         }
         return (drying + safe).sorted { ($0.taken, $0.path) > ($1.taken, $1.path) }
     }
@@ -107,6 +111,8 @@ public struct Pond: Sendable {
         else { throw CocoaError(.fileReadUnsupportedScheme) }
         let new = try free(name, in: folder)
         try FileManager.default.copyItem(atPath: path, toPath: new)
+        // The copy of a pinned capture is another picture, and nobody pinned anything to that.
+        if stamps.pins(of: new) != nil { _ = stamps.setPins(nil, on: new) }
         return new
     }
 

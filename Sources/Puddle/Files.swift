@@ -25,6 +25,14 @@ nonisolated struct FileStamps: StampKeeping {
     func set(_ stamp: Stamp?, on path: String) -> Bool { Attribute.write(Data(Self.text(stamp).utf8), Self.attribute, on: path) }
 
     func wasHere(_ path: String) -> Bool { Attribute.exists(Self.attribute, on: path) }
+
+    private static let pinsAttribute = "dev.btran.puddle.pins"
+
+    func pins(of path: String) -> Data? { Attribute.read(Self.pinsAttribute, of: path) }
+
+    func setPins(_ data: Data?, on path: String) -> Bool {
+        if let data { Attribute.write(data, Self.pinsAttribute, on: path) } else { Attribute.remove(Self.pinsAttribute, from: path) }
+    }
 }
 
 nonisolated enum Attribute {
@@ -37,14 +45,20 @@ nonisolated enum Attribute {
     static func exists(_ name: String, on path: String) -> Bool { getxattr(path, name, nil, 0, 0, XATTR_NOFOLLOW) >= 0 }
 
     static func read(_ name: String, of path: String) -> Data? {
-        var bytes = [UInt8](repeating: 0, count: 256)
-        let count = getxattr(path, name, &bytes, bytes.count, 0, XATTR_NOFOLLOW)
+        let size = getxattr(path, name, nil, 0, 0, XATTR_NOFOLLOW)
+        // No note of Puddle's is anywhere near this long.
+        guard size >= 0, size <= 1_000_000 else { return nil }
+        var bytes = [UInt8](repeating: 0, count: size)
+        let count = getxattr(path, name, &bytes, size, 0, XATTR_NOFOLLOW)
         return count >= 0 ? Data(bytes.prefix(count)) : nil
     }
 
     static func write(_ data: Data, _ name: String, on path: String) -> Bool {
         data.withUnsafeBytes { setxattr(path, name, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW) } == 0
     }
+
+    /// Returns whether it is gone, also when it was never there.
+    static func remove(_ name: String, from path: String) -> Bool { removexattr(path, name, XATTR_NOFOLLOW) == 0 || errno == ENOATTR }
 }
 
 nonisolated struct MacTrash: Trashing {
@@ -133,6 +147,12 @@ actor Keeper {
     func addCopy(of path: String) throws -> String { try pond.addCopy(of: path, now: Date()) }
 
     func addCopy(of path: String, toPack pack: String, note: String?) throws -> String { try pond.addCopy(of: path, toPack: pack, note: note) }
+    /// Returns what went wrong.
+    func savePins(_ pins: [Pin], on path: String) -> String? {
+        do { try pond.setPins(pins, on: path, now: Date()) } catch { return error.localizedDescription }
+        return nil
+    }
+
     func startPack(_ name: String) throws -> String { try pond.startPack(name) }
 
     /// Runs one change after another. Returns what went wrong.

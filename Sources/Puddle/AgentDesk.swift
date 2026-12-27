@@ -103,6 +103,14 @@ final class AgentDesk {
             self.note("“\(project)” got the pack \(pack.name)")
             return .init(lines: [await state.text(of: pack)])
         }
+        if case .notes = request.call {
+            let found = request.call.pick(from: await state.settled(), words: state.words)
+            guard let first = found.first else { return .init(problem: "nothing is pinned to a picture with these words. The user pins notes in Puddle, with Pin Notes") }
+            note("“\(project)” got your notes on \(first.name)")
+            var lines = [await state.pinText(of: first)]
+            if found.count > 1 { lines.append("\nOther pictures with notes, newest first: " + found.dropFirst().prefix(AgentCall.most).map(\.name).joined(separator: ", ")) }
+            return .init(lines: lines)
+        }
         let found = request.call.pick(from: await state.settled(), words: state.words)
         guard let first = found.first else { return .init(problem: "nothing found") }
         note(found.count == 1 ? "“\(project)” got \(first.name)" : "“\(project)” got \(found.count) captures")

@@ -24,6 +24,15 @@ final class Notes: StampKeeping, @unchecked Sendable {
             return true
         }
     }
+    private var pinned: [Int: Data] = [:]
+    func pins(of path: String) -> Data? { lock.withLock { number(path).flatMap { pinned[$0] } } }
+    func setPins(_ data: Data?, on path: String) -> Bool {
+        lock.withLock {
+            guard !refuses, let number = number(path) else { return false }
+            pinned[number] = data
+            return true
+        }
+    }
     func wasHere(_ path: String) -> Bool { lock.withLock { number(path).map(visitors.contains) ?? false } }
 }
 
