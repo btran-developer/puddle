@@ -48,7 +48,9 @@ enum SelfCheck {
         do {
             let box = try Sandbox()
             defer { box.remove() }
-            let day = Drying.day, start = Date()
+            let day = Drying.day
+            // Whole seconds: a stamp loses less than a millionth of one when it is written, and these checks ask at the exact second.
+            let start = Date(timeIntervalSinceReferenceDate: Date().timeIntervalSinceReferenceDate.rounded())
             let shot = try box.make("Screenshot.png")
             _ = try box.make("holiday.png", isMarked: false)
             let isMarked = { (path: String) in Attribute.isCapture(path) }

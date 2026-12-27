@@ -21,3 +21,5 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **Sample pictures told a wrong story.** The welcome picture had captures in the puddle, every row said "now", and buttons looked grey because the window isn't in front.
   → Give samples real ages, show somebody new an empty puddle, and set `controlActiveState` to `.key`.
 - **More pixels didn't make the pictures sharper.** `cacheDisplay` into a bitmap of twice the size only enlarges text that a window off screen already drew at 1x. → They stay at 1x.
+- **The app's self-check failed about one time in four,** with nothing wrong in the app. A stamp loses about a ten-millionth of a second when it is written as text, and the check asked at exactly 6 days.
+  In use that only moves a warning to the next look. → Tests that ask at the exact second start from a whole one. Repeat a check that fails once before looking for the fault in the newest change.
