@@ -21,6 +21,13 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **Sample pictures told a wrong story.** The welcome picture had captures in the puddle, every row said "now", and buttons looked grey because the window isn't in front.
   → Give samples real ages, show somebody new an empty puddle, and set `controlActiveState` to `.key`.
 - **More pixels didn't make the pictures sharper.** `cacheDisplay` into a bitmap of twice the size only enlarges text that a window off screen already drew at 1x. → They stay at 1x.
+- **The app's icon was a smudge of green in Finder's list,** though it looked right in large. The `.icns` was put together by hand, with its two smallest sizes as PNG (`icp4`, `icp5`), and macOS showed them in wrong colors.
+  → Make it with `scripts/icon.sh`, and look at an icon in Finder's list, too, not only in large. (`check.sh` refuses those two kinds)
+- **A detailed drawing says nothing at 16 pixels.** The frog's photo and arms ran into each other. → `PuddleSmall.svg` is only its face, for the two smallest sizes.
+- **The broken icon looked right in every size when it was drawn with `NSImage`.** Only the system's icon service, which Finder uses, turned `icp4` and `icp5` into noise, and only for screens at 1x.
+  → Look at an app's icon with `NSWorkspace.shared.icon(forFile:)`, at 1x and 2x, and give it a full path: with a relative one it answers with a blank page and no error.
+- **macOS 26 puts some small icons on a grey plate and shrinks them.** At 16 points on a 2x screen it did so with a picture that fills its square, and not with one that has a margin (13/16 of the width).
+  At 16 and 32 points on a 1x screen it was the other way around. Found by trying, the rule behind it is unknown. → Try a changed small picture in a built app, each size at both scales.
 - **The app's self-check failed about one time in four,** with nothing wrong in the app. A stamp loses about a ten-millionth of a second when it is written as text, and the check asked at exactly 6 days.
   In use that only moves a warning to the next look. → Tests that ask at the exact second start from a whole one. Repeat a check that fails once before looking for the fault in the newest change.
 - **Vision read a whole window upside down,** and found "daay" for "Keep", though the self-check with one large line passed. `automaticallyDetectsLanguage` was the cause: without it the same picture is read
