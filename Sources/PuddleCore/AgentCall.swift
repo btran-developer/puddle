@@ -11,6 +11,10 @@ public enum AgentCall: Codable, Equatable, Sendable {
     case pack(String)
     /// What the person pinned to a picture: the one pinned last, or the one with these words.
     case notes(String)
+    /// A picture of something fixed, for the one at the second path.
+    case addFix(String, for: String, note: String?)
+    /// What the person said about the newest fix, or the one with these words.
+    case answer(String)
 
     public enum LatestKind: String, Codable, Sendable { case any, screenshot, recording }
 
@@ -21,6 +25,8 @@ public enum AgentCall: Codable, Equatable, Sendable {
                puddle add <file> --pack [--note <words>]    puts it into the pack that the user is collecting now, with a note
                puddle pack [<words>]                        prints a pack: its notes, pictures and stills from recordings, in order
                puddle notes [<words>]                       prints what the user pinned to a picture, and where: the newest, or the one with these words
+               puddle add <file> --after <picture> [--note <words>]  puts a picture of the fix beside a picture in Puddle, for the user to compare
+               puddle answer [<words>]                      prints what the user said about a fix: the newest, or the one with these words
         """
 
     public enum Mistake: Error, Equatable { case usage, wantsHelp }
@@ -46,12 +52,19 @@ public enum AgentCall: Codable, Equatable, Sendable {
             guard let file = rest.first, !file.isEmpty else { throw .usage }
             let path = file.hasPrefix("/") ? file : folder + "/" + file
             if rest.count == 1 { return .add(path) }
+            if rest[1] == "--after" {
+                guard rest.count >= 3, rest[2].hasPrefix("/"), rest.count == 3 || rest[3] == "--note" else { throw .usage }
+                let note = rest.dropFirst(4).joined(separator: " ")
+                guard rest.count == 3 || !note.allSatisfy(\.isWhitespace) else { throw .usage }
+                return .addFix(path, for: rest[2], note: rest.count == 3 ? nil : note)
+            }
             guard rest[1] == "--pack" else { throw .usage }
             if rest.count == 2 { return .addToPack(path, note: nil) }
             let note = rest.dropFirst(3).joined(separator: " ")
             guard rest[2] == "--note", !note.allSatisfy(\.isWhitespace) else { throw .usage }
             return .addToPack(path, note: note)
         case "pack": return .pack(rest.joined(separator: " "))
+        case "answer": return .answer(rest.joined(separator: " "))
         case "notes": return .notes(rest.joined(separator: " "))
         default: throw .usage
         }
@@ -70,8 +83,12 @@ public enum AgentCall: Codable, Equatable, Sendable {
             return captures.compactMap { capture in capture.pins.map { (capture, $0) } }
                 .filter { capture, pins in Search.matches(query, name: capture.name, text: ([words[capture.path] ?? ""] + pins.list.map(\.text)).joined(separator: "\n")) }
                 .sorted { ($0.1.changed, $0.0.path) > ($1.1.changed, $1.0.path) }.map(\.0)
-        case .add, .addToPack, .pack: return []
+        case .add, .addToPack, .addFix, .answer, .pack: return []
         }
+    }
+
+    public static func pick(_ words: String, from fixes: [Fix]) -> Fix? {
+        fixes.first { Search.matches(words, name: $0.before.name + "\n" + $0.after.name, text: $0.note) }
     }
 
     /// - Parameter collecting: the path of the pack that the person is collecting now.

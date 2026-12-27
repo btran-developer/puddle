@@ -27,11 +27,18 @@ nonisolated struct FileStamps: StampKeeping {
     func wasHere(_ path: String) -> Bool { Attribute.exists(Self.attribute, on: path) }
 
     private static let pinsAttribute = "dev.btran.puddle.pins"
+    private static let tieAttribute = "dev.btran.puddle.tie"
 
     func pins(of path: String) -> Data? { Attribute.read(Self.pinsAttribute, of: path) }
 
     func setPins(_ data: Data?, on path: String) -> Bool {
         if let data { Attribute.write(data, Self.pinsAttribute, on: path) } else { Attribute.remove(Self.pinsAttribute, from: path) }
+    }
+
+    func tie(of path: String) -> Data? { Attribute.read(Self.tieAttribute, of: path) }
+
+    func setTie(_ data: Data?, on path: String) -> Bool {
+        if let data { Attribute.write(data, Self.tieAttribute, on: path) } else { Attribute.remove(Self.tieAttribute, from: path) }
     }
 }
 
@@ -152,6 +159,8 @@ actor Keeper {
         do { try pond.setPins(pins, on: path, now: Date()) } catch { return error.localizedDescription }
         return nil
     }
+
+    func addFix(_ path: String, for before: String, note: String?) throws -> String { try pond.addFix(path, for: before, note: note, now: Date()) }
 
     func startPack(_ name: String) throws -> String { try pond.startPack(name) }
 

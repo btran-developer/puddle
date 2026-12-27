@@ -49,7 +49,7 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   Why SwiftUI does that is a guess. → The empty pin goes to the new spot instead. (`PinBoard.add`)
 - **`contentMinSize` did nothing** on a window that holds an `NSHostingView`: the view put its own there, 303 by 150, and with `sizingOptions = []` even 0 by 0. → Give the SwiftUI view a `.frame(minWidth:minHeight:)`.
 - **Command-W did nothing in the pin window.** An app with only a `MenuBarExtra` gets the menus Edit, View, Window and Help, so Copy, Paste and Select All work, but no File menu with Close.
-  → `PinWindow` answers Command-W itself. A new window needs the same.
+  → `PictureWindow` answers Command-W itself. A new window needs the same.
 - **SwiftUI's taps and drags ignored the clicks of a hidden test,** though a `Button` took them. To SwiftUI they only brought the window to the front. → In the test app, replace the getters of `NSApp.isActive` and
   `NSApp.keyWindow`, call `becomeKey()` on the window, and send the clicks with `NSApp.sendEvent`. Keep the window at `alphaValue = 0` with `ignoresMouseEvents`. Try a plain `Color` with a tap first:
   when that hears nothing either, the test is wrong and not the app.

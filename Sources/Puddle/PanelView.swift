@@ -68,6 +68,10 @@ struct PanelView: View {
             Notice(text: Voice.tidy(state.look.older.count, folder: state.sourceName), button: "Move into Puddle") { state.tidy() }
                 .help("They get the full \(Drying.days) days from now.")
         }
+        if let fix = state.fixes.first {
+            let more = state.fixes.count - 1
+            Notice(text: "An agent has a fix for “\(fix.before.name)”." + (more == 0 ? "" : " \(more) more after it."), button: "Compare") { state.compare(fix) }
+        }
         if let pack = state.collecting {
             Notice(text: "New captures go into “\(pack.name)”.", button: "Finish") { state.finishPack() }
         }
@@ -215,6 +219,7 @@ private struct Row: View {
         .contextMenu {
             Button("Open") { state.open(capture) }
             if capture.takesPins { Button("Pin Notes…") { state.pin(capture) } }
+            if let fix = state.fix(for: capture) { Button("Compare Before and After…") { state.compare(fix) } }
             Button("Copy") { state.copy(capture) }
             Button("Show in Finder") { state.reveal(capture) }
             Divider()

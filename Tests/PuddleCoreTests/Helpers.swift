@@ -33,6 +33,15 @@ final class Notes: StampKeeping, @unchecked Sendable {
             return true
         }
     }
+    private var ties: [Int: Data] = [:]
+    func tie(of path: String) -> Data? { lock.withLock { number(path).flatMap { ties[$0] } } }
+    func setTie(_ data: Data?, on path: String) -> Bool {
+        lock.withLock {
+            guard !refuses, let number = number(path) else { return false }
+            ties[number] = data
+            return true
+        }
+    }
     func wasHere(_ path: String) -> Bool { lock.withLock { number(path).map(visitors.contains) ?? false } }
 }
 

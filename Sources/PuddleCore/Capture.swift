@@ -13,8 +13,9 @@ public struct Capture: Equatable, Identifiable, Sendable {
     /// The name of the pack it is in. There it stays.
     public let pack: String?
     public let pins: Pins?
+    public let tie: Tie?
 
-    public init(path: String, kind: Kind, isKept: Bool, taken: Date, stamp: Stamp?, pack: String? = nil, pins: Pins? = nil) {
+    public init(path: String, kind: Kind, isKept: Bool, taken: Date, stamp: Stamp?, pack: String? = nil, pins: Pins? = nil, tie: Tie? = nil) {
         self.path = path
         self.kind = kind
         self.isKept = isKept
@@ -22,6 +23,7 @@ public struct Capture: Equatable, Identifiable, Sendable {
         self.stamp = stamp
         self.pack = pack
         self.pins = pins
+        self.tie = tie
     }
 
     public var id: String { path }
