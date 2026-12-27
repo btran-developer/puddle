@@ -23,3 +23,6 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **More pixels didn't make the pictures sharper.** `cacheDisplay` into a bitmap of twice the size only enlarges text that a window off screen already drew at 1x. → They stay at 1x.
 - **The app's self-check failed about one time in four,** with nothing wrong in the app. A stamp loses about a ten-millionth of a second when it is written as text, and the check asked at exactly 6 days.
   In use that only moves a warning to the next look. → Tests that ask at the exact second start from a whole one. Repeat a check that fails once before looking for the fault in the newest change.
+- **Vision read a whole window upside down,** and found "daay" for "Keep", though the self-check with one large line passed. `automaticallyDetectsLanguage` was the cause: without it the same picture is read
+  correctly, and setting the orientation didn't help. → Name the languages: the person's own and English. Try reading on a real window, such as `docs/pictures/list.png`, not only on a sample line.
+- **Reading isn't exact.** It took "left" for "lett" in small text at 1x. → Never decide anything from words that were read. They only help somebody search.

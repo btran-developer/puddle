@@ -43,10 +43,22 @@ actor Reader {
         return Reading.Print(name: capture.name, size: (about[.size] as? NSNumber)?.int64Value ?? 0, modified: modified)
     }
 
+    /// This person's own languages, as far as Vision knows them, and English, because so many apps are in it.
+    private nonisolated static func languages(from supported: [Locale.Language]) -> [Locale.Language] {
+        func script(_ language: Locale.Language) -> Locale.Script? { Locale.Language(identifier: language.maximalIdentifier).script }
+        var languages: [Locale.Language] = []
+        for own in (Locale.preferredLanguages + ["en-US"]).map(Locale.Language.init(identifier:)) {
+            let known = supported.first { $0.languageCode == own.languageCode && script($0) == script(own) }
+            if let known, !languages.contains(known) { languages.append(known) }
+        }
+        return languages
+    }
+
     nonisolated static func words(in picture: URL) async -> String {
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate
-        request.automaticallyDetectsLanguage = true
+        // Not `automaticallyDetectsLanguage`: it read a whole window upside down, as "daay" for "Keep".
+        request.recognitionLanguages = languages(from: request.supportedRecognitionLanguages)
         // Code and names are not to be corrected into ordinary words.
         request.usesLanguageCorrection = false
         let found = (try? await request.perform(on: picture)) ?? []
