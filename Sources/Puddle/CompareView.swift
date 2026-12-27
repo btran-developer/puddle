@@ -52,7 +52,7 @@ struct CompareView: View {
             Text(title).font(.callout).fontWeight(.medium)
             Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFit()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var bar: some View {

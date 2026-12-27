@@ -53,3 +53,9 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **SwiftUI's taps and drags ignored the clicks of a hidden test,** though a `Button` took them. To SwiftUI they only brought the window to the front. → In the test app, replace the getters of `NSApp.isActive` and
   `NSApp.keyWindow`, call `becomeKey()` on the window, and send the clicks with `NSApp.sendEvent`. Keep the window at `alphaValue = 0` with `ignoresMouseEvents`. Try a plain `Color` with a tap first:
   when that hears nothing either, the test is wrong and not the app.
+- **A sample window can't be made taller for its picture.** It keeps the height of its content, so two samples with different content never lined up for `--compare`. → Take two that differ only in color, such as light and dark.
+- **Top alignment in a row did nothing,** because each picture filled the whole height and stood in the middle of it. → Give the alignment to the `.frame(maxHeight: .infinity)`, not only to the `HStack`.
+- **The `puddle` command can't be pointed at a test copy,** and a real Puddle that is open would answer it. → Compile the command and the app from copies whose `Mailbox.standard` is a folder in `dist` with mode 700,
+  and put the project into `allowedProjects` of the test's own settings, so that no question comes up.
+- **Each control in a hidden window wants its events in another way.** Taps want the mouse up sent with `NSApp.sendEvent`, and typing wants `window.sendEvent`. A `Slider` follows the mouse by itself, so its mouse up has to
+  wait in the queue (`NSApp.postEvent`) before the mouse down is sent. Dragging its knob didn't work at all, only pressing on it. → Look for the fault in the test first.

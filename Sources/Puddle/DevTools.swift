@@ -239,13 +239,13 @@ enum Picture {
         return draw(PinView(board: board), size: PinWindows.size(for: size, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
     }
 
-    /// The window for comparing, with Puddle's own window as the picture: empty before, and with captures after.
+    /// The window for comparing, with Puddle's own window as the picture: light before, and dark after. Both have the same size, or they would be shown side by side.
     static func compare(to path: String, isDark: Bool) -> Bool {
         guard let box = try? Sandbox() else { return false }
         defer { box.remove() }
-        let before = box.pond.captures + "/List is empty.png", proof = box.desktop + "/fixed.png"
-        guard take(to: before, isDark: false, isNew: false, isEmpty: false, packs: .none, query: "nothing has this"), take(to: proof, isDark: false, isNew: false, isEmpty: false, packs: .none, query: ""),
-            (try? box.pond.addFix(proof, for: before, note: "The list shows its captures again.", now: .now)) != nil,
+        let before = box.pond.captures + "/Too bright at night.png", proof = box.desktop + "/fixed.png"
+        guard take(to: before, isDark: false, isNew: false, isEmpty: false, packs: .none, query: ""), take(to: proof, isDark: true, isNew: false, isEmpty: false, packs: .none, query: ""),
+            (try? box.pond.addFix(proof, for: before, note: "The window follows dark mode now.", now: .now)) != nil,
             let fix = (try? box.pond.look(now: .now)).flatMap({ Fix.all(in: $0).first })
         else { return false }
         print(fix.lines().joined(separator: "\n"))
