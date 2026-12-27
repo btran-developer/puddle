@@ -1,0 +1,184 @@
+import AppKit
+import Observation
+import PuddleCore
+import ServiceManagement
+
+@Observable
+final class AppState {
+    private(set) var look = Keeper.Look()
+    /// What went wrong with the last thing somebody did.
+    private(set) var problem: String?
+    private(set) var turnedOn: Date?
+    private(set) var isPaused: Bool
+    private(set) var startsAtLogin = false
+
+    let pond: Pond
+    @ObservationIgnored private let keeper: Keeper
+    @ObservationIgnored private let settings: UserDefaults
+    @ObservationIgnored private let notices: Notices?
+    @ObservationIgnored private var watches: [String: FolderWatch] = [:]
+    @ObservationIgnored private var isLooking = false
+    @ObservationIgnored private var looksAgain = false
+    @ObservationIgnored private var soon: Task<Void, Never>?
+
+    init(pond: Pond, settings: UserDefaults, notices: Notices?) {
+        self.pond = pond
+        self.settings = settings
+        self.notices = notices
+        keeper = Keeper(pond: pond)
+        turnedOn = settings.object(forKey: "turnedOn") as? Date
+        isPaused = settings.bool(forKey: "paused")
+    }
+
+    static func real() -> AppState {
+        let root = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("Puddle").path
+        return AppState(pond: Pond(root: root, stamps: FileStamps(), trash: MacTrash()), settings: .standard, notices: Notices())
+    }
+
+    // MARK: What the window shows
+
+    var drying: [Capture] { look.captures.filter { !$0.isKept } }
+    var kept: [Capture] { look.captures.filter(\.isKept) }
+    var nearlyDry: Int { drying.count { $0.daysLeft(now: .now).map(Drying.stage) == .nearlyDry } }
+    var sourceName: String { FileManager.default.displayName(atPath: look.source) }
+    var greeting: String { Voice.greeting(drying: drying.count, nearlyDry: nearlyDry, kept: kept.count) }
+
+    // MARK: Looking
+
+    func start() {
+        startsAtLogin = SMAppService.mainApp.status == .enabled
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { self.refresh() }
+        }
+        // Days pass without any file changing.
+        Task {
+            while !Task.isCancelled {
+                refresh()
+                try? await Task.sleep(for: .seconds(900))
+            }
+        }
+    }
+
+    func refresh() {
+        guard !isLooking else { looksAgain = true; return }
+        isLooking = true
+        Task {
+            repeat {
+                looksAgain = false
+                let new = await keeper.look(turnedOn: turnedOn, isPaused: isPaused)
+                show(new)
+            } while looksAgain
+            isLooking = false
+        }
+    }
+
+    private func show(_ new: Keeper.Look) {
+        look = new
+        notices?.tell(warned: new.warned, dried: new.dried)
+        watch([pond.captures, pond.kept] + (turnedOn != nil && !new.isLockedOut ? [new.source] : []))
+        guard new.isWaiting else { return }
+        soon?.cancel()
+        soon = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { refresh() }
+        }
+    }
+
+    /// For pictures: shows these without looking anywhere.
+    func showSample(_ captures: [Capture]) {
+        look = Keeper.Look(captures: captures, source: "/Desktop")
+        isPaused = false
+    }
+
+    private func watch(_ folders: [String]) {
+        for path in watches.keys where !folders.contains(path) { watches[path] = nil }
+        for path in folders where watches[path]?.isAlive != true { watches[path] = FolderWatch(path) { [weak self] in self?.refresh() } }
+    }
+
+    // MARK: Doing
+
+    func turnOn() {
+        turnedOn = .now
+        settings.set(turnedOn, forKey: "turnedOn")
+        setPaused(false)
+        notices?.ask()
+    }
+
+    func setPaused(_ paused: Bool) {
+        // Captures made during a break stay where they are, and count as older ones.
+        if isPaused, !paused { turnedOn = .now; settings.set(turnedOn, forKey: "turnedOn") }
+        isPaused = paused
+        settings.set(paused, forKey: "paused")
+        refresh()
+    }
+
+    func setStartsAtLogin(_ starts: Bool) {
+        do {
+            if starts { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            problem = nil
+        } catch { problem = "Could not change this: \(error.localizedDescription)" }
+        startsAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    func keep(_ capture: Capture) { change([capture.path]) { try $0.keep($1) } }
+    func letGo(_ capture: Capture) { change([capture.path]) { try $0.letGo($1, now: .now) } }
+    func discard(_ capture: Capture) { change([capture.path]) { try $0.discard($1) } }
+    func tidy() { change(look.older) { try $0.add($1, now: .now) } }
+
+    private func change(_ paths: [String], _ change: @escaping @Sendable (Pond, String) throws -> Void) {
+        Task {
+            problem = await keeper.change(paths, change)
+            refresh()
+        }
+    }
+
+    func dismissProblem() { problem = nil }
+
+    func copy(_ capture: Capture) {
+        Task {
+            let picture = await Self.png(capture)
+            let item = NSPasteboardItem()
+            // The file for Finder and mail, the picture for everything that takes pictures.
+            item.setString(capture.url.absoluteString, forType: .fileURL)
+            if let picture { item.setData(picture, forType: .png) }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects([item])
+        }
+    }
+
+    @concurrent private nonisolated static func png(_ capture: Capture) async -> Data? {
+        guard capture.kind == .screenshot, let data = FileManager.default.contents(atPath: capture.path) else { return nil }
+        if capture.url.pathExtension.lowercased() == "png" { return data }
+        return NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])
+    }
+
+    func open(_ capture: Capture) { NSWorkspace.shared.open(capture.url) }
+    func reveal(_ capture: Capture) { NSWorkspace.shared.activateFileViewerSelecting([capture.url]) }
+    func openFolder() { NSWorkspace.shared.open(URL(fileURLWithPath: pond.root)) }
+    func openPrivacy() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") { NSWorkspace.shared.open(url) }
+    }
+}
+
+/// Says when something in a folder changes. It says nothing about files that only grow, so the app looks again by itself while one settles.
+final class FolderWatch {
+    private let source: any DispatchSourceFileSystemObject
+    private(set) var isAlive = true
+
+    init?(_ path: String, changed: @escaping () -> Void) {
+        let folder = open(path, O_EVTONLY | O_CLOEXEC)
+        guard folder >= 0 else { return nil }
+        source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: folder, eventMask: [.write, .delete, .rename], queue: .main)
+        source.setEventHandler { [weak self] in
+            guard let self else { return }
+            // Another folder can have its name by now.
+            if !source.data.isDisjoint(with: [.delete, .rename]) { isAlive = false }
+            changed()
+        }
+        source.setCancelHandler { close(folder) }
+        source.activate()
+    }
+
+    isolated deinit { source.cancel() }
+}

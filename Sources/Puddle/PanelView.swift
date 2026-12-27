@@ -1,0 +1,169 @@
+import PuddleCore
+import QuickLookThumbnailing
+import SwiftUI
+
+struct PanelView: View {
+    let state: AppState
+    @State private var showsKept = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            if state.turnedOn == nil { welcome } else { list }
+            Divider()
+            footer
+        }
+        .frame(width: 360)
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 36, height: 36).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(state.greeting).font(.headline)
+                if state.isPaused { Text("Paused. New captures stay in \(state.sourceName).").font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+    }
+
+    private var welcome: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Puddle picks up your new screenshots and recordings from \(state.sourceName).")
+            Text("Unkept ones go to the Trash after \(Drying.days) days, with a day's warning. Press Keep on any you need for longer.")
+                .foregroundStyle(.secondary)
+            Text("They live in Pictures, in a folder called Puddle. What is already in \(state.sourceName) stays there until you say so.")
+                .foregroundStyle(.secondary)
+            Button("Start Catching") { state.turnOn() }.buttonStyle(.borderedProminent).tint(Look.frog)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding([.horizontal, .bottom], 14)
+    }
+
+    @ViewBuilder private var list: some View {
+        ForEach(problems, id: \.self) { Notice(text: $0, button: nil) {} }
+        if state.look.isLockedOut {
+            Notice(text: "macOS doesn't let Puddle read \(state.sourceName), so new captures stay there.", button: "Open Settings") { state.openPrivacy() }
+        }
+        if !state.look.older.isEmpty {
+            Notice(text: Voice.tidy(state.look.older.count, folder: state.sourceName), button: "Move into Puddle") { state.tidy() }
+                .help("They get the full \(Drying.days) days from now.")
+        }
+        Picker("Show", selection: $showsKept) {
+            Text("In the puddle").tag(false)
+            Text("Kept").tag(true)
+        }
+        .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 12).padding(.bottom, 8)
+        let captures = showsKept ? state.kept : state.drying
+        if captures.isEmpty {
+            Text(showsKept ? "Captures you keep show up here." : "New captures show up here.")
+                .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 2) { ForEach(captures) { Row(capture: $0, state: state) } }.padding(.horizontal, 6).padding(.bottom, 6)
+            }
+            .frame(height: min(CGFloat(captures.count) * 58 + 6, 420))
+        }
+    }
+
+    private var problems: [String] { (state.problem.map { [$0] } ?? []) + state.look.problems }
+
+    private var footer: some View {
+        HStack {
+            Button("Open Folder") { state.openFolder() }
+            Spacer()
+            Menu {
+                if state.turnedOn != nil {
+                    Button(state.isPaused ? "Resume Catching" : "Pause Catching") { state.setPaused(!state.isPaused) }
+                }
+                Toggle("Open at Login", isOn: Binding { state.startsAtLogin } set: { state.setStartsAtLogin($0) })
+                Divider()
+                Button("Quit Puddle") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            } label: { Image(systemName: "ellipsis.circle") }
+                .menuIndicator(.hidden).fixedSize().accessibilityLabel("More")
+        }
+        .buttonStyle(.borderless).menuStyle(.borderlessButton).padding(.horizontal, 12).padding(.vertical, 8)
+    }
+}
+
+private struct Notice: View {
+    let text: String
+    let button: String?
+    let action: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            if let button { Button(button, action: action).controlSize(.small) }
+        }
+        .padding(8)
+        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 8))
+        .padding(.horizontal, 12).padding(.bottom, 8)
+    }
+}
+
+private struct Row: View {
+    let capture: Capture
+    let state: AppState
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Thumbnail(capture: capture)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(capture.name).lineLimit(1).truncationMode(.middle).help(capture.name)
+                HStack(spacing: 6) {
+                    if let days = capture.daysLeft(now: .now) {
+                        PuddleMark(daysLeft: days)
+                        Text(Voice.daysLeft(days))
+                    } else {
+                        Text(capture.isKept ? "Kept" : "Stays, because it can't be marked")
+                    }
+                    Text(capture.taken, format: .relative(presentation: .named)).foregroundStyle(.tertiary)
+                }
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Button { state.copy(capture) } label: { Image(systemName: "doc.on.doc") }
+                .buttonStyle(.borderless).help("Copy").accessibilityLabel("Copy \(capture.name)")
+                .opacity(isHovered ? 1 : 0.35)
+            if !capture.isKept { Button("Keep") { state.keep(capture) }.controlSize(.small).accessibilityLabel("Keep \(capture.name)") }
+        }
+        .padding(6).frame(height: 56)
+        .background(isHovered ? AnyShapeStyle(.quaternary.opacity(0.6)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
+        .contentShape(.rect)
+        .onHover { isHovered = $0 }
+        .onTapGesture(count: 2) { state.open(capture) }
+        .onDrag { NSItemProvider(contentsOf: capture.url) ?? NSItemProvider() }
+        .contextMenu {
+            Button("Open") { state.open(capture) }
+            Button("Copy") { state.copy(capture) }
+            Button("Show in Finder") { state.reveal(capture) }
+            Divider()
+            if capture.isKept { Button("Put Back in the Puddle") { state.letGo(capture) } } else { Button("Keep") { state.keep(capture) } }
+            Button("Move to Trash") { state.discard(capture) }
+        }
+    }
+}
+
+private struct Thumbnail: View {
+    let capture: Capture
+    @State private var picture: CGImage?
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 5).fill(.quaternary)
+            if let picture { Image(decorative: picture, scale: 2).resizable().scaledToFill() }
+            if capture.kind == .recording { Image(systemName: "play.circle.fill").foregroundStyle(.white, .black.opacity(0.5)) }
+        }
+        .frame(width: 60, height: 42).clipShape(.rect(cornerRadius: 5))
+        .task(id: capture.path) { picture = await Self.make(capture.url) }
+    }
+
+    @concurrent private nonisolated static func make(_ url: URL) async -> CGImage? {
+        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 60, height: 42), scale: 2, representationTypes: .thumbnail)
+        return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).cgImage
+    }
+}

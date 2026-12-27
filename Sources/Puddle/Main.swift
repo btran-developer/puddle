@@ -1,0 +1,40 @@
+import AppKit
+import SwiftUI
+
+@main
+enum Main {
+    static func main() {
+        let arguments = CommandLine.arguments
+        // Neither touches your captures, settings or Trash.
+        if arguments.contains("--check") { exit(SelfCheck.run() ? 0 : 1) }
+        if let index = arguments.firstIndex(of: "--picture"), arguments.indices.contains(index + 1) {
+            exit(Picture.take(to: arguments[index + 1], isDark: arguments.contains("--dark"), isNew: arguments.contains("--new")) ? 0 : 1)
+        }
+        // A mistyped option must not start the app with the real folder.
+        if let unknown = arguments.dropFirst().first(where: { $0.hasPrefix("--") }) {
+            FileHandle.standardError.write(Data("unknown option: \(unknown)\n".utf8))
+            exit(2)
+        }
+        PuddleApp.main()
+    }
+}
+
+struct PuddleApp: App {
+    @State private var state: AppState
+
+    init() {
+        let state = AppState.real()
+        _state = State(initialValue: state)
+        state.start()
+    }
+
+    var body: some Scene {
+        MenuBarExtra {
+            PanelView(state: state).onAppear { state.refresh() }
+        } label: {
+            Image(nsImage: MenuBarFrog.image)
+            if state.nearlyDry > 0 { Text(String(state.nearlyDry)) }
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
