@@ -103,6 +103,19 @@ final class AgentDesk {
             self.note("“\(project)” got the pack \(pack.name)")
             return .init(lines: [await state.text(of: pack)])
         }
+        if case .addFix(let path, let before, let words) = request.call {
+            do {
+                let new = try await state.addFix(path, for: before, note: words)
+                note("“\(project)” has a fix for \((before as NSString).lastPathComponent)")
+                return .init(lines: [new])
+            } catch Pond.FixProblem.noBefore {
+                return .init(problem: "\(before) isn't a picture in Puddle. It may have moved: `puddle notes` prints where it is now")
+            } catch { return .init(problem: "could not add \(path). It has to be a picture that Puddle may read") }
+        }
+        if case .answer(let words) = request.call {
+            guard let fix = AgentCall.pick(words, from: Fix.all(in: await state.settled())) else { return .init(problem: "no such fix") }
+            return .init(lines: fix.lines())
+        }
         if case .notes = request.call {
             let found = request.call.pick(from: await state.settled(), words: state.words)
             guard let first = found.first else { return .init(problem: "nothing is pinned to a picture with these words. The user pins notes in Puddle, with Pin Notes") }

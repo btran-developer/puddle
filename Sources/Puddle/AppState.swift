@@ -22,6 +22,7 @@ final class AppState {
     @ObservationIgnored let keeper: Keeper
     @ObservationIgnored let scratch = Scratch()
     @ObservationIgnored private let pinWindows = PinWindows()
+    @ObservationIgnored private let compareWindows = CompareWindows()
     @ObservationIgnored private let reader: Reader
     @ObservationIgnored private let settings: UserDefaults
     @ObservationIgnored private let notices: Notices?
@@ -212,6 +213,33 @@ final class AppState {
     func savePins(_ pins: [Pin], on path: String) async -> String? {
         defer { refresh() }
         return await keeper.savePins(pins, on: path)
+    }
+
+    // MARK: Fixes
+
+    /// Fixes that wait for an answer.
+    var fixes: [Fix] { Fix.waiting(in: look.captures) }
+
+    func fix(for capture: Capture) -> Fix? {
+        guard capture.tie != nil else { return nil }
+        return Fix.all(in: look.captures).first { $0.after.path == capture.path || $0.before.path == capture.path }
+    }
+
+    func compare(_ fix: Fix) { compareWindows.show(fix, state: self) }
+
+    func answerFix(_ fix: Fix, _ verdict: Tie.Verdict) {
+        Task {
+            message = await keeper.change([fix.after.path]) { pond, _ in try pond.answer(fix, verdict) }
+            refresh()
+            guard message == nil else { return }
+            if verdict == .notYet { pin(fix.after) } else { message = "Both pictures are kept." }
+        }
+    }
+
+    /// For agents.
+    func addFix(_ path: String, for before: String, note: String?) async throws -> String {
+        defer { refresh() }
+        return try await keeper.addFix(path, for: before, note: note)
     }
 
     /// For agents, with a copy of the picture that has the numbers in it.

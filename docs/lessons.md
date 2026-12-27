@@ -42,6 +42,7 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **An agent was told that Puddle is closed while it was open,** because Puddle took no new request until its question about another agent was answered. → Take a request the moment it comes, and answer
   it when its turn comes. Nothing catches this: it needs two agents and a real question. (`AgentDesk.answerAll`)
 - **A pull request on top of another merges into that one's branch, not into `main`.** After the first was merged, the next still pointed at its old branch. → Point the next one at `main` right away.
+- **GitHub can call a stacked pull request conflicted when it isn't.** After the ones below it were merged, it said "dirty" while git merged `main` without a conflict. → Merge `main` into the branch and push.
 - **A `hashValue` of `Data` says nothing about whether two pictures are the same.** It covers only the first bytes, so a test found that the menu bar label never changed, though it did. → Compare the data itself,
   and doubt a test that gives the same answer for everything.
 - **The menu bar label is drawn again after every look,** also when nothing in it changed. → `MenuBarFrog` keeps each icon it made. There are only seven.
@@ -56,7 +57,22 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   Why SwiftUI does that is a guess. → The empty pin goes to the new spot instead. (`PinBoard.add`)
 - **`contentMinSize` did nothing** on a window that holds an `NSHostingView`: the view put its own there, 303 by 150, and with `sizingOptions = []` even 0 by 0. → Give the SwiftUI view a `.frame(minWidth:minHeight:)`.
 - **Command-W did nothing in the pin window.** An app with only a `MenuBarExtra` gets the menus Edit, View, Window and Help, so Copy, Paste and Select All work, but no File menu with Close.
-  → `PinWindow` answers Command-W itself. A new window needs the same.
+  → `PictureWindow` answers Command-W itself. A new window needs the same.
 - **SwiftUI's taps and drags ignored the clicks of a hidden test,** though a `Button` took them. To SwiftUI they only brought the window to the front. → In the test app, replace the getters of `NSApp.isActive` and
   `NSApp.keyWindow`, call `becomeKey()` on the window, and send the clicks with `NSApp.sendEvent`. Keep the window at `alphaValue = 0` with `ignoresMouseEvents`. Try a plain `Color` with a tap first:
   when that hears nothing either, the test is wrong and not the app.
+- **A sample window can't be made taller for its picture.** It keeps the height of its content, so two samples with different content never lined up for `--compare`. → Take two that differ only in color, such as light and dark.
+- **Top alignment in a row did nothing,** because each picture filled the whole height and stood in the middle of it. → Give the alignment to the `.frame(maxHeight: .infinity)`, not only to the `HStack`.
+- **The `puddle` command can't be pointed at a test copy,** and a real Puddle that is open would answer it. → Compile the command and the app from copies whose `Mailbox.standard` is a folder in `dist` with mode 700,
+  and put the project into `allowedProjects` of the test's own settings, so that no question comes up.
+- **Each control in a hidden window wants its events in another way.** Taps want the mouse up sent with `NSApp.sendEvent`, and typing wants `window.sendEvent`. A `Slider` follows the mouse by itself, so its mouse up has to
+  wait in the queue (`NSApp.postEvent`) before the mouse down is sent. Dragging its knob didn't work at all, only pressing on it. → Look for the fault in the test first.
+- **A second attempt was compared with the first one,** because `puddle notes` gives an agent the path of the picture that was pinned last, which is its own attempt after "Not Yet". "Looks Right" would have kept
+  the two attempts and let the original dry up. → `Pond.addFix` ties every attempt to the original. (`aSecondAttemptIsComparedWithTheOriginal`)
+- **Tooltips that were there never showed.** `NSWindow` lets them show only while the app is active or `allowsToolTipsWhenApplicationIsInactive` is on, and that is off for a new `NSPanel`. → `TipsAlways` turns it on.
+  In a hidden panel of an inactive app, AppKit made no tooltip without it and one for each icon with it. That the real menu bar window opens while Puddle is inactive is still a guess.
+- **`.help` leaves no `toolTip` and no rect to find,** so a test that looked for those found nothing, though all of them worked, also on a `Menu`. SwiftUI answers for the point under the mouse. → Ask the view's
+  `_dynamicToolTipManager` with `dynamicToolTipStringAtPoint:trackingRect:`, in a test only. Its `_canShowToolTip` is false until the mouse is over the view, so that alone proves nothing.
+- **A tooltip can be tried without the mouse.** In a test app, replace `_currentLocalMousePoint` and `+[NSToolTipManager isCurrentMouseLocationAboveWindow:]`, send `mouseEntered:` with the manager's own tracking number, and
+  replace the ordering methods of `NSToolTipPanel`, so that it is counted and never seen.
+- **A tooltip answers only on the icon itself,** which is 7 by 10 points for the back arrow. → Give a small icon a larger frame and `.contentShape(.rect)` if people miss it.

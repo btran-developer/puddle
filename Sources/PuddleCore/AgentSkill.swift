@@ -88,6 +88,8 @@ public struct AgentSkill: Sendable {
             - `\(puddle) pack` prints the evidence pack that the user is collecting, or the newest one: notes, pictures, and stills from recordings, in order. `\(puddle) pack <words>` finds one by its name. Read the pictures at the paths it prints.
             - `\(puddle) add <file> --pack --note <words>` puts a copy into the pack that the user is collecting now, with a line on what it shows. Use it when the user asks for proof in the pack. Only the user starts a pack.
             - `\(puddle) notes` prints what the user pinned to a picture last: the path of the picture, a copy with numbered marks drawn in, and each note with its place. `\(puddle) notes <words>` finds another one. Look at both pictures, then work through the notes by number.
+            - `\(puddle) add <file> --after <path> --note <words>` puts a picture of the fix beside the picture at that path, which `notes` printed. The user compares them. Take it of the same part of the screen at the same size, and do this when you fixed what a note says and can take a picture of it.
+            - `\(puddle) answer` prints what the user said about your newest fix: it looks right, not yet, or no answer so far. After "not yet", `\(puddle) notes` often says why. Ask once when the user tells you to, not again and again.
 
             The first time in a project, Puddle asks the user whether you may, and the command waits a few minutes at most for the answer. If the user says no, don't ask again and don't look for the files another way.
             Ask only for captures that the user meant. Captures can show private things, so don't copy them into the project, a commit or a message unless the user says so.

@@ -9,8 +9,9 @@ A Mac menu bar app that picks up your screenshots and recordings, and clears the
   with stills in place of recordings. A pack is a folder in `Pictures/Puddle/Packs`, its notes are text files, and it stays until you throw it away.
 - Pin notes to a screenshot: click a spot and write what is wrong there. An agent gets the picture, a copy with the numbers drawn in, and each note with its place.
   The notes are kept with the file, and the picture itself stays as it was.
+- Before and after: an agent puts a picture of its fix beside yours. You lay one over the other, and answer "Looks Right" or "Not Yet". What looks right is kept.
 - Search finds a screenshot by its name or by the words inside it, which are read on your Mac. Recordings are found by name only.
-- Agents can ask for a capture with a small command, `puddle latest`, `puddle find`, `puddle add`, `puddle pack` and `puddle notes`. Puddle asks you once for each project.
+- Agents can ask for a capture with a small command, `puddle latest`, `puddle find`, `puddle add`, `puddle pack`, `puddle notes` and `puddle answer`. Puddle asks you once for each project.
   Turn it on in the menu under Agents. It guides agents that behave, and is no lock: one that may read your files could open the folder itself.
 - No account, no cloud, no internet.
 

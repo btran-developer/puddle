@@ -112,7 +112,7 @@ extension Pond {
         let captures = try Self.files(in: path) { CaptureSign.kind(name: $0) }.map { file in
             // It was dragged here from the puddle. In a pack it stays.
             if stamps.stamp(of: file.path) != nil { _ = stamps.set(nil, on: file.path) }
-            return Capture(path: file.path, kind: file.kind, isKept: false, taken: file.made, stamp: nil, pack: name, pins: pins(of: file.path))
+            return Capture(path: file.path, kind: file.kind, isKept: false, taken: file.made, stamp: nil, pack: name, pins: pins(of: file.path), tie: tie(of: file.path))
         }
         var notes: [String: Pack.Note] = [:], others: [String] = []
         let known = Set(captures.map(\.name))

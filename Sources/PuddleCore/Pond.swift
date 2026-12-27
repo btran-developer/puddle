@@ -11,6 +11,9 @@ public protocol StampKeeping: Sendable {
     func pins(of path: String) -> Data?
     /// Returns whether it is really there now, or really gone.
     func setPins(_ data: Data?, on path: String) -> Bool
+    /// What ties a picture to another, as `Tie` wrote it.
+    func tie(of path: String) -> Data?
+    func setTie(_ data: Data?, on path: String) -> Bool
 }
 
 public protocol Trashing: Sendable {
@@ -41,11 +44,11 @@ public struct Pond: Sendable {
     /// Everything here, newest first. Gives a stamp to what somebody put into `Captures`, and takes it from what was moved to `Kept`.
     public func look(now: Date) throws -> [Capture] {
         let drying = try files(in: captures).map { file in
-            Capture(path: file.path, kind: file.kind, isKept: false, taken: file.made, stamp: stamped(file.path, now: now), pins: pins(of: file.path))
+            Capture(path: file.path, kind: file.kind, isKept: false, taken: file.made, stamp: stamped(file.path, now: now), pins: pins(of: file.path), tie: tie(of: file.path))
         }
         let safe = try files(in: kept).map { file in
             if stamps.stamp(of: file.path) != nil { _ = stamps.set(nil, on: file.path) }
-            return Capture(path: file.path, kind: file.kind, isKept: true, taken: file.made, stamp: nil, pins: pins(of: file.path))
+            return Capture(path: file.path, kind: file.kind, isKept: true, taken: file.made, stamp: nil, pins: pins(of: file.path), tie: tie(of: file.path))
         }
         return (drying + safe).sorted { ($0.taken, $0.path) > ($1.taken, $1.path) }
     }
@@ -113,6 +116,7 @@ public struct Pond: Sendable {
         try FileManager.default.copyItem(atPath: path, toPath: new)
         // The copy of a pinned capture is another picture, and nobody pinned anything to that.
         if stamps.pins(of: new) != nil { _ = stamps.setPins(nil, on: new) }
+        if stamps.tie(of: new) != nil { _ = stamps.setTie(nil, on: new) }
         return new
     }
 

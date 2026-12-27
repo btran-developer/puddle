@@ -153,10 +153,11 @@ enum SelfCheck {
             check("finds a recording by its own note", try box.pond.found(in: box.desktop, isMarked: isMarked).map(\.kind) == [.recording])
             check("goes when it is dry", try box.pond.tend(now: start + 7 * day).dried == ["Screenshot.png"])
             try checkPins(box, check)
+            try checkFixes(box, check)
             try checkPacks(box, check)
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 23
+        return failed == 0 && passed == 26
     }
 
     private static func checkPins(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
@@ -180,6 +181,20 @@ enum SelfCheck {
         wait { await scratch.forget(allBut: []) }
         check("the marked copy goes with its picture", try box.pond.look(now: .now).allSatisfy { $0.pins == nil } && marked.map { !FileManager.default.fileExists(atPath: $0.path) } ?? false)
         try box.pond.discard(back)
+    }
+
+    private static func checkFixes(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
+        let before = try box.pond.add(try box.make("Wrong.png"), now: .now)
+        let after = try box.pond.addFix(try box.make("Fixed.png", isMarked: false), for: before, note: "It fits now", now: .now)
+        let kept = try box.pond.keep(before)
+        let fix = Fix.waiting(in: try box.pond.look(now: .now)).first
+        check("a fix finds its picture after that moved", fix?.before.path == kept && fix?.after.path == after && fix?.note == "It fits now")
+        guard let fix else { return }
+        try box.pond.answer(fix, .looksRight)
+        let there = try box.pond.look(now: .now)
+        check("what looks right is kept", there.filter(\.isKept).count == 2 && Fix.all(in: there).first?.verdict == .looksRight)
+        check("an answered fix doesn't wait", Fix.waiting(in: there).isEmpty)
+        for capture in there where capture.isKept { try box.pond.discard(capture.path) }
     }
 
     private static func checkPacks(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
@@ -222,6 +237,20 @@ enum Picture {
         print(wait { await state.pinText(of: capture) })
         let board = PinBoard(capture, state: state, image: Marks.small(capture.url, side: 2000))
         return draw(PinView(board: board), size: PinWindows.size(for: size, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
+    }
+
+    /// The window for comparing, with Puddle's own window as the picture: light before, and dark after. Both have the same size, or they would be shown side by side.
+    static func compare(to path: String, isDark: Bool) -> Bool {
+        guard let box = try? Sandbox() else { return false }
+        defer { box.remove() }
+        let before = box.pond.captures + "/Too bright at night.png", proof = box.desktop + "/fixed.png"
+        guard take(to: before, isDark: false, isNew: false, isEmpty: false, packs: .none, query: ""), take(to: proof, isDark: true, isNew: false, isEmpty: false, packs: .none, query: ""),
+            (try? box.pond.addFix(proof, for: before, note: "The window follows dark mode now.", now: .now)) != nil,
+            let fix = (try? box.pond.look(now: .now)).flatMap({ Fix.all(in: $0).first })
+        else { return false }
+        print(fix.lines().joined(separator: "\n"))
+        let old = Marks.small(fix.before.url, side: 2000), new = Marks.small(fix.after.url, side: 2000)
+        return draw(CompareView(fix: fix, before: old, after: new) { _ in }, size: CompareWindows.size(for: new, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
     }
 
     /// The PDF of a made-up pack.

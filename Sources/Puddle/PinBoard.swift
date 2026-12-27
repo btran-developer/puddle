@@ -121,7 +121,7 @@ final class PinBoard {
 }
 
 /// Puddle has no File menu, so nothing else answers Command-W.
-private final class PinWindow: NSWindow {
+final class PictureWindow: NSWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if super.performKeyEquivalent(with: event) { return true }
         guard event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command, event.charactersIgnoringModifiers?.lowercased() == "w" else { return false }
@@ -138,7 +138,7 @@ final class PinWindows: NSObject, NSWindowDelegate {
         NSApp.activate()
         if let there = open.first(where: { $0.board.path == capture.path }) { return there.window.makeKeyAndOrderFront(nil) }
         let board = PinBoard(capture, state: state)
-        let window = PinWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        let window = PictureWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = capture.name
         window.isReleasedWhenClosed = false
         // The view sets the window's smallest size, and overwrites `contentMinSize`.
