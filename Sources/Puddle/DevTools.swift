@@ -152,10 +152,34 @@ enum SelfCheck {
             _ = Attribute.write(Data([1]), Attribute.recording, on: film)
             check("finds a recording by its own note", try box.pond.found(in: box.desktop, isMarked: isMarked).map(\.kind) == [.recording])
             check("goes when it is dry", try box.pond.tend(now: start + 7 * day).dried == ["Screenshot.png"])
+            try checkPins(box, check)
             try checkPacks(box, check)
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 18
+        return failed == 0 && passed == 23
+    }
+
+    private static func checkPins(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
+        let shot = try box.pond.add(try box.make("Pinned.png"), now: .now)
+        // Longer than the 256 bytes that a stamp needs.
+        let pins = (0..<9).map { Pin(x: 0.1 * Double($0), y: 0.5, text: "Note \($0), long enough to be more than a stamp") }
+        try box.pond.setPins(pins, on: shot, now: .now)
+        let kept = try box.pond.keep(shot)
+        let capture = try box.pond.look(now: .now).first { $0.path == kept }
+        check("pins follow a picture that is kept", capture?.pins?.list == pins)
+        guard let capture else { return }
+        let scratch = Scratch(folder: box.root + "/Marked")
+        let marked = wait { await scratch.marked(capture) }
+        check("the marked copy knows the picture's size", marked?.width == 240 && marked?.height == 168 && marked.map { FileManager.default.fileExists(atPath: $0.path) } == true)
+        check("pinning leaves the picture as it was", Marks.size(of: capture.url).map { $0 == (240, 168) } ?? false && FileStamps().wasHere(kept))
+        let hold = FileHold(kept)
+        let back = try box.pond.letGo(kept, now: .now)
+        // macOS names its temporary folder in two ways.
+        check("an open picture is found where it went", hold?.path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path } == URL(fileURLWithPath: back).resolvingSymlinksInPath().path)
+        try box.pond.setPins([], on: back, now: .now)
+        wait { await scratch.forget(allBut: []) }
+        check("the marked copy goes with its picture", try box.pond.look(now: .now).allSatisfy { $0.pins == nil } && marked.map { !FileManager.default.fileExists(atPath: $0.path) } ?? false)
+        try box.pond.discard(back)
     }
 
     private static func checkPacks(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
@@ -182,6 +206,23 @@ enum SelfCheck {
 /// A picture of the window with made-up captures, without showing it.
 enum Picture {
     enum Packs { case none, list, inside }
+
+    /// The window for pinning notes, with a picture of Puddle's own window in it.
+    static func pins(to path: String, isDark: Bool) -> Bool {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        guard let box = try? Sandbox(), let settings = UserDefaults(suiteName: "dev.btran.puddle.picture") else { return false }
+        defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.picture") }
+        let inside = box.pond.captures + "/Checkout error.png"
+        guard take(to: inside, isDark: false, isNew: false, isEmpty: false, packs: .none, query: "") else { return false }
+        let notes = [(0.78, 0.63, "This button is cut off in a narrow window."), (0.3, 0.12, "Say what happened here, not only that something did.")]
+        guard (try? box.pond.setPins(notes.map { Pin(x: $0.0, y: $0.1, text: $0.2) }, on: inside, now: .now)) != nil,
+            let capture = try? box.pond.look(now: .now).first, let size = Marks.size(of: capture.url)
+        else { return false }
+        let state = AppState(pond: box.pond, settings: settings, notices: nil)
+        print(wait { await state.pinText(of: capture) })
+        let board = PinBoard(capture, state: state, image: Marks.small(capture.url, side: 2000))
+        return draw(PinView(board: board), size: PinWindows.size(for: size, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
+    }
 
     /// The PDF of a made-up pack.
     static func report(to path: String) -> Bool {
@@ -216,12 +257,17 @@ enum Picture {
         let shownPacks = (try? box.pond.lookAtPacks()) ?? []
         let captures = ((try? box.pond.look(now: .now)) ?? []) + shownPacks.flatMap(\.captures)
         state.showSample(captures, packs: shownPacks, words: Dictionary(uniqueKeysWithValues: captures.map { ($0.path, $0.hasDefaultName ? "Settings" : "Checkout\nPayment declined. Try another card.") }))
-        let view = NSHostingView(rootView: PanelView(state: state, query: query, tab: packs == .none ? .puddle : .packs, openedPack: packs == .inside ? shownPacks.first?.path : nil).background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
+        return draw(PanelView(state: state, query: query, tab: packs == .none ? .puddle : .packs, openedPack: packs == .inside ? shownPacks.first?.path : nil), size: nil, isDark: isDark, to: path)
+    }
+
+    /// - Parameter size: Nothing for as large as it wants to be.
+    private static func draw(_ content: some View, size: NSSize?, isDark: Bool, to path: String) -> Bool {
+        let view = NSHostingView(rootView: content.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         window.contentView = view
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
-        window.setContentSize(view.fittingSize)
+        window.setContentSize(size ?? view.fittingSize)
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 2))
         guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
         view.cacheDisplay(in: view.bounds, to: image)

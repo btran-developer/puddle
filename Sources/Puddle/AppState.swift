@@ -21,6 +21,7 @@ final class AppState {
     let pond: Pond
     @ObservationIgnored let keeper: Keeper
     @ObservationIgnored let scratch = Scratch()
+    @ObservationIgnored private let pinWindows = PinWindows()
     @ObservationIgnored private let reader: Reader
     @ObservationIgnored private let settings: UserDefaults
     @ObservationIgnored private let notices: Notices?
@@ -202,6 +203,25 @@ final class AppState {
     }
 
     func say(_ text: String?) { message = text }
+
+    // MARK: Pins
+
+    func pin(_ capture: Capture) { pinWindows.show(capture, state: self) }
+
+    /// Returns what went wrong.
+    func savePins(_ pins: [Pin], on path: String) async -> String? {
+        defer { refresh() }
+        return await keeper.savePins(pins, on: path)
+    }
+
+    /// For agents, with a copy of the picture that has the numbers in it.
+    func pinText(of capture: Capture) async -> String { capture.pinText(marked: await scratch.marked(capture)) }
+
+    /// - Parameter pins: as they were just saved, because the list may not show them yet.
+    func pinText(at path: String, pins: [Pin]) async -> String? {
+        guard let pins = Pins(pins, changed: .now) else { return nil }
+        return await pinText(of: Capture(path: path, kind: .screenshot, isKept: false, taken: .now, stamp: nil, pins: pins))
+    }
 
     func copy(_ capture: Capture) {
         Task {

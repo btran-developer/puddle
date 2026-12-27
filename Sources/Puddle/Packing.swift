@@ -10,7 +10,7 @@ extension AppState {
         look.packs.filter { pack in
             Search.matches(query, name: pack.name, text: pack.items.map { item in
                 switch item {
-                case .capture(let capture, let note): [capture.name, note?.text ?? "", words[capture.path] ?? ""].joined(separator: "\n")
+                case .capture(let capture, let note): ([capture.name, note?.text ?? "", words[capture.path] ?? ""] + (capture.pins?.list.map(\.text) ?? [])).joined(separator: "\n")
                 case .note(let note): note.text
                 }
             }.joined(separator: "\n"))
@@ -57,7 +57,7 @@ extension AppState {
 
     // MARK: Handing over
 
-    func text(of pack: Pack) async -> String { pack.text(stills: await scratch.stills(of: pack.captures)) }
+    func text(of pack: Pack) async -> String { pack.text(stills: await scratch.stills(of: pack.captures), marked: await scratch.marked(pack.captures)) }
 
     func copyForAgent(_ pack: Pack) {
         handOver(pack) { state in

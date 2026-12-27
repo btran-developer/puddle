@@ -75,7 +75,7 @@ public struct AgentSkill: Sendable {
         return Self.signed("""
             ---
             name: puddle
-            description: Finds the user's screenshots and screen recordings on this Mac. Use it when the user mentions a screenshot or recording they made ("look at my last screenshot", "the screenshot with the error"), wants a picture you made put with their captures, or mentions an evidence pack ("write a bug report from my pack").
+            description: Finds the user's screenshots and screen recordings on this Mac. Use it when the user mentions a screenshot or recording they made ("look at my last screenshot", "the screenshot with the error"), wants a picture you made put with their captures, mentions an evidence pack ("write a bug report from my pack"), or notes they pinned to a picture ("look at my notes in Puddle").
             ---
 
             # Puddle
@@ -87,6 +87,7 @@ public struct AgentSkill: Sendable {
             - `\(puddle) add <file>` puts a copy of a picture or recording into Puddle. Use it only when the user asks for it.
             - `\(puddle) pack` prints the evidence pack that the user is collecting, or the newest one: notes, pictures, and stills from recordings, in order. `\(puddle) pack <words>` finds one by its name. Read the pictures at the paths it prints.
             - `\(puddle) add <file> --pack --note <words>` puts a copy into the pack that the user is collecting now, with a line on what it shows. Use it when the user asks for proof in the pack. Only the user starts a pack.
+            - `\(puddle) notes` prints what the user pinned to a picture last: the path of the picture, a copy with numbered marks drawn in, and each note with its place. `\(puddle) notes <words>` finds another one. Look at both pictures, then work through the notes by number.
 
             The first time in a project, Puddle asks the user whether you may, and the command waits a few minutes at most for the answer. If the user says no, don't ask again and don't look for the files another way.
             Ask only for captures that the user meant. Captures can show private things, so don't copy them into the project, a commit or a message unless the user says so.

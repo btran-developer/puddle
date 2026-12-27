@@ -14,7 +14,7 @@ never "No capture is deleted. They go to the Trash. Only notes between Puddle an
 never "Only Files.swift reaches the Trash." 'trashItem|recycle\(' Files Sources
 never "Puddle doesn't use the internet." 'URLSession|URLRequest|NWConnection|import (Network|WebKit|CloudKit)' - Sources
 never "Puddle never changes where macOS saves captures." 'screencapture.*\.set\(|CFPreferencesSet' - Sources
-never "Agents can't keep, clear or put back a capture." '\.(keep|letGo|discard[A-Za-z]*|tidy|setPaused|startPack|collect|finishPack|takeOut|setNote)\(' '-' Sources/Puddle/AgentDesk.swift Sources/PuddleCommand
+never "Agents can't keep, clear or put back a capture." '\.(keep|letGo|discard[A-Za-z]*|tidy|setPaused|startPack|collect|finishPack|takeOut|setNote|setPins|savePins)\(' '-' Sources/Puddle/AgentDesk.swift Sources/PuddleCommand
 if [[ $failed == 1 ]]; then exit 1; fi
 echo "rules hold"
 for file in Sources/Puddle/*.swift; do swiftc -frontend -parse "$file"; done

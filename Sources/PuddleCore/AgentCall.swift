@@ -9,6 +9,8 @@ public enum AgentCall: Codable, Equatable, Sendable {
     case addToPack(String, note: String?)
     /// The pack with these words in its name. Without any, the one being collected, or the newest.
     case pack(String)
+    /// What the person pinned to a picture: the one pinned last, or the one with these words.
+    case notes(String)
 
     public enum LatestKind: String, Codable, Sendable { case any, screenshot, recording }
 
@@ -18,6 +20,7 @@ public enum AgentCall: Codable, Equatable, Sendable {
                puddle add <file>                            puts a copy of a picture or recording into Puddle
                puddle add <file> --pack [--note <words>]    puts it into the pack that the user is collecting now, with a note
                puddle pack [<words>]                        prints a pack: its notes, pictures and stills from recordings, in order
+               puddle notes [<words>]                       prints what the user pinned to a picture, and where: the newest, or the one with these words
         """
 
     public enum Mistake: Error, Equatable { case usage, wantsHelp }
@@ -49,6 +52,7 @@ public enum AgentCall: Codable, Equatable, Sendable {
             guard rest[2] == "--note", !note.allSatisfy(\.isWhitespace) else { throw .usage }
             return .addToPack(path, note: note)
         case "pack": return .pack(rest.joined(separator: " "))
+        case "notes": return .notes(rest.joined(separator: " "))
         default: throw .usage
         }
     }
@@ -62,6 +66,10 @@ public enum AgentCall: Codable, Equatable, Sendable {
         case .latest(let kind):
             return Array(newest.first { kind == .any || $0.kind == (kind == .screenshot ? .screenshot : .recording) }.map { [$0] } ?? [])
         case .find(let query): return Array(newest.filter { Search.matches(query, name: $0.name, text: words[$0.path]) }.prefix(Self.most))
+        case .notes(let query):
+            return captures.compactMap { capture in capture.pins.map { (capture, $0) } }
+                .filter { capture, pins in Search.matches(query, name: capture.name, text: ([words[capture.path] ?? ""] + pins.list.map(\.text)).joined(separator: "\n")) }
+                .sorted { ($0.1.changed, $0.0.path) > ($1.1.changed, $1.0.path) }.map(\.0)
         case .add, .addToPack, .pack: return []
         }
     }
