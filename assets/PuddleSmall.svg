@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><!-- For 16 and 32 pixels, where the frog's picture and arms would be a smudge. -->
+<clipPath id="shape"><path d="M0 54C0 18 18 0 54 0H146C182 0 200 18 200 54V146C200 182 182 200 146 200H54C18 200 0 182 0 146Z"/></clipPath>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FCE9D2"/><stop offset="1" stop-color="#F2B999"/></linearGradient>
+<g clip-path="url(#shape)"><rect width="200" height="200" fill="url(#sky)"/>
+<path d="M100 56Q180 56 180 122Q180 190 100 190Q20 190 20 122Q20 56 100 56Z" fill="#669C85"/>
+<circle cx="56" cy="62" r="36" fill="#669C85"/><circle cx="144" cy="62" r="36" fill="#669C85"/>
+<circle cx="56" cy="62" r="25" fill="#fff"/><circle cx="144" cy="62" r="25" fill="#fff"/><circle cx="60" cy="64" r="14" fill="#12161B"/><circle cx="140" cy="64" r="14" fill="#12161B"/>
+<path d="M62 116Q100 140 138 116" fill="none" stroke="#2C4A3F" stroke-width="11" stroke-linecap="round"/>
+<path d="M0 162H200V200H0Z" fill="#4F7F9C"/><ellipse cx="100" cy="164" rx="100" ry="10" fill="#7FB0C8"/></g></svg>
