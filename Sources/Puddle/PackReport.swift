@@ -13,10 +13,11 @@ enum PackReport {
     private static let margin: CGFloat = 48
     private static var page: CGSize { Locale.current.measurementSystem == .us ? CGSize(width: 612, height: 792) : CGSize(width: 595, height: 842) }
 
+    fileprivate static var width: CGFloat { page.width - 2 * margin }
+
     static func write(_ pack: Pack, stills: [String: [Still]], to file: URL) async -> Bool {
         var box = CGRect(origin: .zero, size: page)
         guard let context = CGContext(file as CFURL, mediaBox: &box, [kCGPDFContextTitle: pack.name] as CFDictionary) else { return false }
-        let width = page.width - 2 * margin
         var top: CGFloat = 0
         func add(_ block: some View) {
             let renderer = ImageRenderer(content: block.frame(width: width, alignment: .leading).environment(\.colorScheme, .light))
@@ -59,13 +60,22 @@ enum PackReport {
     /// A long note goes on in blocks of its own, because one block has to fit on a page.
     fileprivate static func parts(_ text: String) -> [String] {
         var parts = [""]
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false).flatMap({ line in
-            stride(from: 0, through: max(0, line.count - 1), by: 600).map { String(line.dropFirst($0).prefix(600)) }
-        }) {
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false).flatMap(pieces) {
             let last = parts[parts.count - 1]
             if last.count + line.count > 600 || last.count(where: { $0 == "\n" }) > 12 { parts.append(line) } else { parts[parts.count - 1] = last.isEmpty ? line : last + "\n" + line }
         }
         return parts
+    }
+
+    /// Cuts a long line between words, and inside one only when there is no space.
+    private static func pieces(_ line: Substring) -> [String] {
+        var pieces: [String] = [], rest = line
+        while rest.count > 600 {
+            let start = rest.prefix(600), end = start.lastIndex(of: " ").map { rest.index(after: $0) } ?? start.endIndex
+            pieces.append(String(rest[..<end]))
+            rest = rest[end...]
+        }
+        return pieces + [String(rest)]
     }
 
     private static func rest(of item: Pack.Item) -> [String] { text(of: item).map { Array(parts($0).dropFirst()) } ?? [] }
@@ -119,20 +129,21 @@ enum PackReport {
                     Text("\(capture.name) can't be shown here.").font(.system(size: 11)).foregroundStyle(.gray)
                 }
                 if shown.count == 1 {
-                    picture(shown[0], height: 420)
+                    picture(shown[0], width: PackReport.width, height: 420)
                 } else {
                     ForEach(Array(stride(from: 0, to: shown.count, by: 2)), id: \.self) { start in
-                        HStack(alignment: .top, spacing: 10) { ForEach(start..<min(start + 2, shown.count), id: \.self) { picture(shown[$0], height: 160) } }
+                        HStack(alignment: .top, spacing: 10) { ForEach(start..<min(start + 2, shown.count), id: \.self) { picture(shown[$0], width: (PackReport.width - 10) / 2, height: 160) } }
                     }
                 }
             }
         }
 
-        private func picture(_ shown: Shown, height: CGFloat) -> some View {
+        private func picture(_ shown: Shown, width: CGFloat, height: CGFloat) -> some View {
             VStack(alignment: .leading, spacing: 2) {
+                // The border comes before the frame, or it surrounds the room beside the picture, too.
                 Image(decorative: shown.image, scale: 1).resizable().scaledToFit()
-                    .frame(maxWidth: CGFloat(shown.image.width), maxHeight: min(height, CGFloat(shown.image.height)), alignment: .leading)
                     .border(Color(white: 0.8), width: 0.5)
+                    .frame(maxWidth: min(width, CGFloat(shown.image.width)), maxHeight: min(height, CGFloat(shown.image.height)), alignment: .leading)
                 if let clock = shown.clock { Text("At \(clock)").font(.system(size: 10)).foregroundStyle(.gray) }
             }
         }

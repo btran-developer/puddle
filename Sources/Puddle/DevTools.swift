@@ -86,6 +86,7 @@ private struct Sandbox {
         let note = try pond.addNote("Only happens with a saved card. Chrome, 1280 wide.", toPack: pack)
         try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -7 * 60)], ofItemAtPath: note)
         try add(try make("Screenshot 2.png", color: .systemOrange), minutes: 4, note: nil)
+        try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -11 * 60)], ofItemAtPath: pack)
         return pack
     }
 
