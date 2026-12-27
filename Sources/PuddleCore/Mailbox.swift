@@ -27,8 +27,8 @@ public struct Mailbox: Sendable {
 
     /// A request that nobody took by then was asked while Puddle was closed.
     public static let takenWithin: TimeInterval = 5
-    /// Longer than the question stays on the screen.
-    public static let answeredWithin: TimeInterval = 130
+    /// Longer than two questions stay on the screen, because another agent's can come first.
+    public static let answeredWithin: TimeInterval = 250
 
     public let folder: String
 

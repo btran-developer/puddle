@@ -86,7 +86,7 @@ public struct AgentSkill: Sendable {
             - `\(puddle) find <words>` prints the paths of captures that have all these words in their name or in the picture, newest first. Use few words, because the text in pictures isn't always read exactly.
             - `\(puddle) add <file>` puts a copy of a picture or recording into Puddle. Use it only when the user asks for it.
 
-            The first time in a project, Puddle asks the user whether you may, and the command waits up to two minutes for the answer. If the user says no, don't ask again and don't look for the files another way.
+            The first time in a project, Puddle asks the user whether you may, and the command waits a few minutes at most for the answer. If the user says no, don't ask again and don't look for the files another way.
             Ask only for captures that the user meant. Captures can show private things, so don't copy them into the project, a commit or a message unless the user says so.
             Whether a capture is kept or cleared is up to the user. If the command says that Puddle is not open, tell the user so.
 

@@ -15,6 +15,7 @@ final class AgentDesk {
     @ObservationIgnored private let box = Mailbox()
     @ObservationIgnored private var watch: FolderWatch?
     @ObservationIgnored private var isAnswering = false
+    @ObservationIgnored private var waiting: [Mailbox.Request] = []
     @ObservationIgnored private var refused: [String: Date] = [:]
     @ObservationIgnored private let skill = AgentSkill(
         home: NSHomeDirectory(), command: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/puddle").path)
@@ -66,13 +67,14 @@ final class AgentDesk {
 
     /// One after another, so there is never more than one question on the screen.
     private func answerAll() {
+        // Taken at once, also while a question is open: to the command, a request that nobody takes means that Puddle is closed.
+        waiting += box.take()
         guard !isAnswering else { return }
         isAnswering = true
         Task {
-            while true {
-                let requests = box.take()
-                if requests.isEmpty { break }
-                for request in requests { box.answer(request, with: await answer(request)) }
+            while !waiting.isEmpty {
+                let request = waiting.removeFirst()
+                box.answer(request, with: await answer(request))
             }
             isAnswering = false
         }

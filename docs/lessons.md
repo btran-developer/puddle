@@ -32,3 +32,6 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A question inside a Swift task stops everything else.** `runModal` in a task holds the main queue: with one open, the main queue and other tasks got 0 of 20 turns, so Puddle would have caught nothing for up to
   2 minutes. Its buttons and the timer still work, which hides it. → Start it with `RunLoop.main.perform` and wait for the answer. (`AgentDesk.ask`)
 - **An alert can be tried without showing it.** Give its window `alphaValue = 0` and the app the activation policy `.prohibited`. → Test questions like that, not on somebody's screen.
+- **An agent was told that Puddle is closed while it was open,** because Puddle took no new request until its question about another agent was answered. → Take a request the moment it comes, and answer
+  it when its turn comes. Nothing catches this: it needs two agents and a real question. (`AgentDesk.answerAll`)
+- **A pull request on top of another merges into that one's branch, not into `main`.** After the first was merged, the next still pointed at its old branch. → Point the next one at `main` right away.
