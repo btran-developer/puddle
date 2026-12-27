@@ -33,3 +33,14 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), as in
 - **Scope** is optional: one word for the part, such as `captures`, `packs`, `pins`, `compare`, `search`, `agents`, `pond`, `icon`, `menu`, `settings`.
 - `!` before the colon marks what takes something away or changes a habit, such as a renamed command: `feat(agents)!: rename puddle add to puddle hand`. The body says what people do instead.
 - A pull request's title has the same form, and so does the first line of the commit that merges it. GitHub suggests "Merge pull request …", so replace that with the title. Bringing `main` or another branch into yours keeps git's own "Merge …".
+
+## Names of branches
+
+    feat/compare-pictures    fix/empty-pin    docs/branch-names    chore/release-0.2.0
+
+- `type/short-name`, as in FXer: a type from the list above, a slash, and two to four words that say what the branch is about, in small letters with hyphens. No thread id, no person's or agent's name.
+- One branch for each piece of work. Branches from before this rule keep their names.
+- **From a session on the Mac:** some may push only to a `claude/project-thread-…` branch of their own. Then that one is only a way to GitHub: the session says which commit it pushed, and the cloud thread that sent it
+  brings the same commit to the properly named branch, with `git fetch origin claude/project-thread-ID && git push origin FETCH_HEAD:refs/heads/fix/empty-pin`.
+  Git refuses that if the named branch has something else by now: then merge, and never force it. A pull request always comes from the named branch.
+- **After merging** the branch can go. Claude's cloud sessions can't delete branches, so don't try another way. Name what is left over in the last report, and Bill deletes it on GitHub.
