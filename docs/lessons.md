@@ -68,3 +68,10 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   wait in the queue (`NSApp.postEvent`) before the mouse down is sent. Dragging its knob didn't work at all, only pressing on it. → Look for the fault in the test first.
 - **A second attempt was compared with the first one,** because `puddle notes` gives an agent the path of the picture that was pinned last, which is its own attempt after "Not Yet". "Looks Right" would have kept
   the two attempts and let the original dry up. → `Pond.addFix` ties every attempt to the original. (`aSecondAttemptIsComparedWithTheOriginal`)
+- **Tooltips that were there never showed.** `NSWindow` lets them show only while the app is active or `allowsToolTipsWhenApplicationIsInactive` is on, and that is off for a new `NSPanel`. → `TipsAlways` turns it on.
+  In a hidden panel of an inactive app, AppKit made no tooltip without it and one for each icon with it. That the real menu bar window opens while Puddle is inactive is still a guess.
+- **`.help` leaves no `toolTip` and no rect to find,** so a test that looked for those found nothing, though all of them worked, also on a `Menu`. SwiftUI answers for the point under the mouse. → Ask the view's
+  `_dynamicToolTipManager` with `dynamicToolTipStringAtPoint:trackingRect:`, in a test only. Its `_canShowToolTip` is false until the mouse is over the view, so that alone proves nothing.
+- **A tooltip can be tried without the mouse.** In a test app, replace `_currentLocalMousePoint` and `+[NSToolTipManager isCurrentMouseLocationAboveWindow:]`, send `mouseEntered:` with the manager's own tracking number, and
+  replace the ordering methods of `NSToolTipPanel`, so that it is counted and never seen.
+- **A tooltip answers only on the icon itself,** which is 7 by 10 points for the back arrow. → Give a small icon a larger frame and `.contentShape(.rect)` if people miss it.
