@@ -116,6 +116,8 @@ actor Keeper {
         }
     }
 
+    func addCopy(of path: String) throws -> String { try pond.addCopy(of: path, now: Date()) }
+
     /// Runs one change after another. Returns what went wrong.
     func change(_ paths: [String], _ change: @Sendable (Pond, String) throws -> Void) -> String? {
         var problems: [String] = []

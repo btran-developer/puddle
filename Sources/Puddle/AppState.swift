@@ -6,8 +6,8 @@ import ServiceManagement
 @Observable
 final class AppState {
     private(set) var look = Keeper.Look()
-    /// What went wrong with the last thing somebody did.
-    private(set) var problem: String?
+    /// What came of the last thing somebody did, when that needs words.
+    private(set) var message: String?
     private(set) var turnedOn: Date?
     private(set) var isPaused: Bool
     private(set) var startsAtLogin = false
@@ -51,6 +51,16 @@ final class AppState {
 
     func captures(kept isKept: Bool, matching query: String) -> [Capture] {
         look.captures.filter { $0.isKept == isKept && Search.matches(query, name: $0.name, text: words[$0.path]) }
+    }
+
+    /// For agents: what is here once everything that was just taken has come in.
+    func settled() async -> [Capture] {
+        refresh()
+        for _ in 0..<50 {
+            try? await Task.sleep(for: .milliseconds(200))
+            if !isLooking, !look.isWaiting { break }
+        }
+        return look.captures
     }
 
     // MARK: Looking
@@ -148,8 +158,8 @@ final class AppState {
     func setStartsAtLogin(_ starts: Bool) {
         do {
             if starts { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            problem = nil
-        } catch { problem = "Could not change this: \(error.localizedDescription)" }
+            message = nil
+        } catch { message = "Could not change this: \(error.localizedDescription)" }
         startsAtLogin = SMAppService.mainApp.status == .enabled
     }
 
@@ -160,12 +170,17 @@ final class AppState {
 
     private func change(_ paths: [String], _ change: @escaping @Sendable (Pond, String) throws -> Void) {
         Task {
-            problem = await keeper.change(paths, change)
+            message = await keeper.change(paths, change)
             refresh()
         }
     }
 
-    func dismissProblem() { problem = nil }
+    func addCopy(of path: String) async throws -> String {
+        defer { refresh() }
+        return try await keeper.addCopy(of: path)
+    }
+
+    func say(_ text: String?) { message = text }
 
     func copy(_ capture: Capture) {
         Task {

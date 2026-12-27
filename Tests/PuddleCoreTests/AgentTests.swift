@@ -1,0 +1,112 @@
+import Foundation
+import Testing
+@testable import PuddleCore
+
+@Suite struct AgentTests {
+    @Test func understandsItsCommands() throws {
+        func parse(_ line: String) throws -> AgentCall { try AgentCall.parse(line.split(separator: " ").map(String.init), folder: "/work") }
+        #expect(try parse("latest") == .latest(.any))
+        #expect(try parse("latest --recording") == .latest(.recording))
+        #expect(try parse("find payment declined") == .find("payment declined"))
+        #expect(try parse("add shot.png") == .add("/work/shot.png"))
+        #expect(try parse("add /tmp/shot.png") == .add("/tmp/shot.png"))
+        for line in ["", "find", "add", "add a b", "latest --all", "keep a.png", "delete a.png"] {
+            #expect(throws: AgentCall.Mistake.usage, "\(line)") { try parse(line) }
+        }
+    }
+
+    private func capture(_ name: String, _ kind: Capture.Kind, day: Double, isKept: Bool = false) -> Capture {
+        Capture(path: "/p/" + name, kind: kind, isKept: isKept, taken: after(days: day), stamp: nil)
+    }
+
+    @Test func picksTheNewest() {
+        let all = [capture("old.png", .screenshot, day: 1), capture("new.mov", .recording, day: 3), capture("mid.png", .screenshot, day: 2, isKept: true)]
+        #expect(AgentCall.latest(.any).pick(from: all, words: [:]).map(\.name) == ["new.mov"])
+        #expect(AgentCall.latest(.screenshot).pick(from: all, words: [:]).map(\.name) == ["mid.png"])
+        #expect(AgentCall.latest(.any).pick(from: [], words: [:]).isEmpty)
+        #expect(AgentCall.find("declined").pick(from: all, words: ["/p/old.png": "Payment declined", "/p/mid.png": "DECLINED"]).map(\.name) == ["mid.png", "old.png"])
+        let many = (0..<50).map { capture("a\($0).png", .screenshot, day: Double($0)) }
+        #expect(AgentCall.find("a").pick(from: many, words: [:]).count == AgentCall.most)
+    }
+
+    @Test func findsTheProjectAround() throws {
+        let world = try World()
+        defer { world.remove() }
+        try FileManager.default.createDirectory(atPath: world.root + "/shop/src/deep", withIntermediateDirectories: true)
+        #expect(AgentCall.project(of: world.root + "/shop/src") == world.root + "/shop/src")
+        // In a worktree, `.git` is a file.
+        try world.make(".git", in: world.root + "/shop")
+        #expect(AgentCall.project(of: world.root + "/shop/src/deep").hasSuffix("/shop"))
+    }
+
+    @Test func aQuestionGetsItsOwnAnswer() async throws {
+        let box = Mailbox(folder: NSTemporaryDirectory() + "desk-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(atPath: box.folder) }
+        let request = Mailbox.Request(project: "/shop", call: .find("a \"b\"\n"))
+        async let answer = Task.detached { try box.ask(request) }.value
+        var taken: [Mailbox.Request] = []
+        while taken.isEmpty { taken = box.take(); try await Task.sleep(for: .milliseconds(5)) }
+        #expect(taken == [request])
+        #expect(box.take().isEmpty)
+        box.answer(request, with: .init(lines: ["/p/a.png"]))
+        #expect(try await answer == .init(lines: ["/p/a.png"]))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: box.folder).isEmpty)
+    }
+
+    @Test func saysWhenNobodyIsThere() throws {
+        let box = Mailbox(folder: NSTemporaryDirectory() + "desk-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(atPath: box.folder) }
+        #expect(throws: Mailbox.Trouble.notOpen) { try box.ask(.init(project: "/shop", call: .latest(.any)), takenWithin: 0.1) }
+        #expect(box.take().isEmpty)
+    }
+
+    @Test func refusesAFolderThatOthersCanRead() throws {
+        let box = Mailbox(folder: NSTemporaryDirectory() + "desk-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(atPath: box.folder) }
+        try FileManager.default.createDirectory(atPath: box.folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o755])
+        #expect(throws: Mailbox.Trouble.noFolder) { try box.open() }
+    }
+
+    @Test func addsACopyAndLeavesTheOriginal() throws {
+        let world = try World()
+        defer { world.remove() }
+        let picture = try world.make("chart.png", in: world.desktop)
+        let new = try world.pond.addCopy(of: picture, now: start)
+        #expect(world.text(picture) == "x" && world.text(new) == "x")
+        #expect(try world.pond.look(now: start).first?.daysLeft(now: start) == 7)
+        let secret = try world.make("key.txt", in: world.desktop)
+        #expect(throws: (any Error).self) { try world.pond.addCopy(of: secret, now: start) }
+        try FileManager.default.createSymbolicLink(atPath: world.desktop + "/link.png", withDestinationPath: secret)
+        #expect(throws: (any Error).self) { try world.pond.addCopy(of: world.desktop + "/link.png", now: start) }
+        #expect(world.names(world.pond.captures) == ["chart.png"])
+    }
+
+    @Test func theSkillNeverReplacesSomethingElse() throws {
+        let world = try World()
+        defer { world.remove() }
+        let skill = AgentSkill(home: world.root, command: "/Apps/It's Puddle.app/puddle")
+        let file = world.root + "/.claude/skills/puddle/SKILL.md"
+        #expect(skill.install() == nil && skill.isInstalled)
+        #expect(world.text(file)?.contains("'/Apps/It'\\''s Puddle.app/puddle' latest") == true)
+        // Another Puddle knows it for its own.
+        #expect(AgentSkill(home: world.root, command: "/other").install() == nil)
+        #expect(world.text(file)?.contains("'/other' latest") == true)
+        try Data((world.text(file)! .replacingOccurrences(of: "few words", with: "many words")).utf8).write(to: URL(fileURLWithPath: file))
+        #expect(skill.install() != nil && skill.uninstall() != nil)
+        #expect(world.text(file)?.contains("many words") == true)
+        try FileManager.default.removeItem(atPath: file)
+        #expect(skill.install() != nil, "An empty folder of that name isn't ours either")
+    }
+
+    @Test func theSkillGoesWithoutATrace() throws {
+        let world = try World()
+        defer { world.remove() }
+        try FileManager.default.createDirectory(atPath: world.root + "/.agents", withIntermediateDirectories: true)
+        let skill = AgentSkill(home: world.root, command: "/p")
+        #expect(skill.install() == nil)
+        #expect(world.names(world.root + "/.agents/skills/puddle") == ["SKILL.md"])
+        #expect(world.names(world.root + "/.claude").isEmpty)
+        #expect(skill.uninstall() == nil && !skill.isInstalled)
+        #expect(world.names(world.root + "/.agents/skills").isEmpty)
+    }
+}

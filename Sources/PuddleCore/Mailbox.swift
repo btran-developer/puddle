@@ -1,0 +1,103 @@
+import Foundation
+
+/// How the `puddle` command and the app talk: a request and an answer, each a small file in this person's private temporary folder.
+/// Agents that may not talk to apps can still write there.
+public struct Mailbox: Sendable {
+    public struct Request: Codable, Equatable, Sendable {
+        public let id: UUID
+        public let project: String
+        public let call: AgentCall
+
+        public init(project: String, call: AgentCall) {
+            id = UUID()
+            self.project = project
+            self.call = call
+        }
+    }
+
+    public struct Answer: Codable, Equatable, Sendable {
+        public let lines: [String]
+        public let problem: String?
+
+        public init(lines: [String]) { (self.lines, problem) = (lines, nil) }
+        public init(problem: String) { (lines, self.problem) = ([], problem) }
+    }
+
+    public enum Trouble: Error, Equatable { case noFolder, notOpen, noAnswer }
+
+    /// A request that nobody took by then was asked while Puddle was closed.
+    public static let takenWithin: TimeInterval = 5
+    /// Longer than the question stays on the screen.
+    public static let answeredWithin: TimeInterval = 130
+
+    public let folder: String
+
+    public init(folder: String = Mailbox.standard) { self.folder = folder }
+
+    /// Not `NSTemporaryDirectory`, because an agent can have `TMPDIR` changed, and both sides must look in one place.
+    public static var standard: String {
+        #if os(macOS)
+        var bytes = [UInt8](repeating: 0, count: Int(PATH_MAX))
+        let count = bytes.withUnsafeMutableBytes { confstr(_CS_DARWIN_USER_TEMP_DIR, $0.baseAddress?.assumingMemoryBound(to: CChar.self), $0.count) }
+        if count > 1, count <= bytes.count { return String(decoding: bytes.prefix(count - 1), as: UTF8.self) + "dev.btran.puddle.desk" }
+        #endif
+        return "/tmp/dev.btran.puddle.desk-\(getuid())"
+    }
+
+    /// Makes the folder, and refuses one that another person could look into.
+    public func open() throws(Trouble) {
+        mkdir(folder, 0o700)
+        guard let about = try? FileManager.default.attributesOfItem(atPath: folder), about[.type] as? FileAttributeType == .typeDirectory,
+            (about[.ownerAccountID] as? NSNumber)?.uint32Value == getuid(), let mode = (about[.posixPermissions] as? NSNumber)?.intValue, mode & 0o077 == 0
+        else { throw .noFolder }
+    }
+
+    private func path(_ id: UUID, _ kind: String) -> String { "\(folder)/\(id.uuidString).\(kind)" }
+
+    private func write(_ value: some Encodable, to path: String) throws(Trouble) {
+        guard let data = try? JSONEncoder().encode(value), (try? data.write(to: URL(fileURLWithPath: path), options: .atomic)) != nil else { throw .noFolder }
+    }
+
+    // MARK: The command's side
+
+    /// Blocking.
+    public func ask(_ request: Request, takenWithin: TimeInterval = Mailbox.takenWithin, answeredWithin: TimeInterval = Mailbox.answeredWithin) throws(Trouble) -> Answer {
+        try open()
+        let question = path(request.id, "request"), answer = path(request.id, "answer")
+        try write(request, to: question)
+        let start = Date()
+        while true {
+            if let data = FileManager.default.contents(atPath: answer), let found = try? JSONDecoder().decode(Answer.self, from: data) {
+                unlink(answer)
+                return found
+            }
+            let waited = Date().timeIntervalSince(start)
+            // Whoever takes the question away first has it, so a late app doesn't answer what was given up.
+            if waited > takenWithin, unlink(question) == 0 { throw .notOpen }
+            if waited > answeredWithin { throw .noAnswer }
+            usleep(50_000)
+        }
+    }
+
+    // MARK: The app's side
+
+    /// Takes the requests that wait. Each is given out once.
+    public func take() -> [Request] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+        for name in names where name.hasSuffix(".answer") { tidy(folder + "/" + name) }
+        return names.filter { $0.hasSuffix(".request") }.sorted().compactMap { name in
+            let path = folder + "/" + name
+            let data = FileManager.default.contents(atPath: path)
+            guard unlink(path) == 0, let data else { return nil }
+            return try? JSONDecoder().decode(Request.self, from: data)
+        }
+    }
+
+    /// An answer that nobody came back for.
+    private func tidy(_ path: String) {
+        guard let made = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date, Date().timeIntervalSince(made) > 600 else { return }
+        unlink(path)
+    }
+
+    public func answer(_ request: Request, with answer: Answer) { try? write(answer, to: path(request.id, "answer")) }
+}
