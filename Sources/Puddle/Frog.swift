@@ -26,8 +26,12 @@ struct PuddleMark: View {
 
 /// The frog looking out of its puddle, in one color, so that macOS can tint it for the menu bar.
 enum MenuBarFrog {
+    /// One for each water level, because the menu bar asks again after every look.
+    private static var made: [Double: NSImage] = [:]
+
     /// - Parameter water: how much of the pond is full, from 0 to 1.
     static func image(water: Double) -> NSImage {
+        if let image = made[water] { return image }
         let image = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { _ in
             NSColor.black.setFill()
             for x in [3.0, 11.0] { NSBezierPath(ovalIn: NSRect(x: x, y: 9.5, width: 6, height: 6)).fill() }
@@ -47,6 +51,7 @@ enum MenuBarFrog {
         }
         image.isTemplate = true
         image.accessibilityDescription = Voice.name
+        made[water] = image
         return image
     }
 }
