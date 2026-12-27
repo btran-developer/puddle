@@ -87,12 +87,18 @@ extension Pond {
     public func addFix(_ path: String, for before: String, note: String?, now: Date) throws -> String {
         guard before.hasPrefix(root + "/"), CaptureSign.kind(name: before) == .screenshot, FileManager.default.fileExists(atPath: before) else { throw FixProblem.noBefore }
         guard CaptureSign.kind(name: path) == .screenshot else { throw CocoaError(.fileReadUnsupportedScheme) }
-        let first = tie(of: before) ?? Tie()
+        let before = try original(of: before, now: now), first = tie(of: before) ?? Tie()
         try set(first, on: before)
         let folder = (before as NSString).deletingLastPathComponent
         let new = folder.hasPrefix(packs + "/") ? try addCopy(of: path, toPack: folder, note: nil) : try addCopy(of: path, now: now)
         try set(Tie(of: first.id, note: note), on: new)
         return new
+    }
+
+    /// After "not yet", an agent answers the notes on its own attempt. What counts is still the picture of what was wrong, as long as it is here.
+    private func original(of path: String, now: Date) throws -> String {
+        guard let of = tie(of: path)?.of else { return path }
+        return Fix.all(in: try look(now: now) + lookAtPacks().flatMap(\.captures)).first { $0.after.path == path && $0.before.tie?.id == of }?.before.path ?? path
     }
 
     /// Only for a person. What looks right is kept, both pictures of it.

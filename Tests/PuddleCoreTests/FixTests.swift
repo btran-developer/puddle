@@ -34,6 +34,20 @@ import Testing
         #expect(try fixes(world)[0].verdict == .looksRight)
     }
 
+    @Test func aSecondAttemptIsComparedWithTheOriginal() throws {
+        let world = try World()
+        defer { world.remove() }
+        let (before, first) = try pair(world)
+        try world.pond.answer(try fixes(world)[0], .notYet)
+        let second = try world.pond.addFix(try world.make("again.png", in: world.desktop), for: first, note: nil, now: start)
+        let waiting = Fix.waiting(in: try world.pond.look(now: start))
+        #expect(waiting.map(\.before.path) == [before] && waiting.map(\.after.path) == [second])
+        // Without the original, the attempt is all there is to compare with.
+        try world.pond.discard(before)
+        let third = try world.pond.addFix(try world.make("third.png", in: world.desktop), for: first, note: nil, now: start)
+        #expect(try fixes(world).first { $0.after.path == third }?.before.path == first)
+    }
+
     @Test func anAgentNeverKeepsSomething() throws {
         let world = try World()
         defer { world.remove() }

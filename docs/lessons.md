@@ -59,3 +59,5 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   and put the project into `allowedProjects` of the test's own settings, so that no question comes up.
 - **Each control in a hidden window wants its events in another way.** Taps want the mouse up sent with `NSApp.sendEvent`, and typing wants `window.sendEvent`. A `Slider` follows the mouse by itself, so its mouse up has to
   wait in the queue (`NSApp.postEvent`) before the mouse down is sent. Dragging its knob didn't work at all, only pressing on it. → Look for the fault in the test first.
+- **A second attempt was compared with the first one,** because `puddle notes` gives an agent the path of the picture that was pinned last, which is its own attempt after "Not Yet". "Looks Right" would have kept
+  the two attempts and let the original dry up. → `Pond.addFix` ties every attempt to the original. (`aSecondAttemptIsComparedWithTheOriginal`)
