@@ -109,11 +109,16 @@ private struct Row: View {
     let state: AppState
     @State private var isHovered = false
 
+    /// macOS's own names all begin alike and get cut where they differ, so those show the time instead.
+    private var title: String {
+        capture.hasDefaultName ? capture.taken.formatted(.dateTime.month(.abbreviated).day().hour().minute().second()) : capture.name
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             Thumbnail(capture: capture)
             VStack(alignment: .leading, spacing: 3) {
-                Text(capture.name).lineLimit(1).truncationMode(.middle).help(capture.name)
+                Text(title).lineLimit(1).truncationMode(.middle).help(capture.name)
                 HStack(spacing: 6) {
                     if let days = capture.daysLeft(now: .now) {
                         PuddleMark(daysLeft: days)
