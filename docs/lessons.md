@@ -41,3 +41,7 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **The app's icon was a smudge of green in Finder's list,** though it looked right in large. The `.icns` was put together by hand, with its two smallest sizes as PNG (`icp4`, `icp5`), and macOS showed them in wrong colors.
   → Make it with `scripts/icon.sh`, and look at an icon in Finder's list, too, not only in large. (`check.sh` refuses those two kinds)
 - **A detailed drawing says nothing at 16 pixels.** The frog's photo and arms ran into each other. → `PuddleSmall.svg` is only its face, for the two smallest sizes.
+- **The broken icon looked right in every size when it was drawn with `NSImage`.** Only the system's icon service, which Finder uses, turned `icp4` and `icp5` into noise, and only for screens at 1x.
+  → Look at an app's icon with `NSWorkspace.shared.icon(forFile:)`, at 1x and 2x, and give it a full path: with a relative one it answers with a blank page and no error.
+- **macOS 26 puts some small icons on a grey plate and shrinks them.** At 16 points on a 2x screen it did so with a picture that fills its square, and not with one that has a margin (13/16 of the width).
+  At 16 and 32 points on a 1x screen it was the other way around. Found by trying, the rule behind it is unknown. → Try a changed small picture in a built app, each size at both scales.
