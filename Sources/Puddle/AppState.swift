@@ -58,7 +58,8 @@ final class AppState {
         refresh()
         for _ in 0..<50 {
             try? await Task.sleep(for: .milliseconds(200))
-            if !isLooking, !look.isWaiting { break }
+            // New captures count only once their words were read, too, or a search would miss them.
+            if !isLooking, !look.isWaiting, look.captures.allSatisfy({ $0.kind == .recording || words[$0.path] != nil }) { break }
         }
         return look.captures
     }

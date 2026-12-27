@@ -87,8 +87,11 @@ public struct Mailbox: Sendable {
         for name in names where name.hasSuffix(".answer") { tidy(folder + "/" + name) }
         return names.filter { $0.hasSuffix(".request") }.sorted().compactMap { name in
             let path = folder + "/" + name
+            let made = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
             let data = FileManager.default.contents(atPath: path)
             guard unlink(path) == 0, let data else { return nil }
+            // Whoever asked was stopped while Puddle was closed. Nobody waits for that answer.
+            if let made, Date().timeIntervalSince(made) > Self.takenWithin * 2 { return nil }
             return try? JSONDecoder().decode(Request.self, from: data)
         }
     }

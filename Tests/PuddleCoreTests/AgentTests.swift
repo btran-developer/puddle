@@ -60,6 +60,18 @@ import Testing
         #expect(box.take().isEmpty)
     }
 
+    @Test func forgetsAQuestionThatNobodyWaitsFor() throws {
+        let box = Mailbox(folder: NSTemporaryDirectory() + "desk-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(atPath: box.folder) }
+        try box.open()
+        let request = Mailbox.Request(project: "/shop", call: .latest(.any))
+        let file = box.folder + "/" + request.id.uuidString + ".request"
+        try JSONEncoder().encode(request).write(to: URL(fileURLWithPath: file))
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -60)], ofItemAtPath: file)
+        #expect(box.take().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file))
+    }
+
     @Test func refusesAFolderThatOthersCanRead() throws {
         let box = Mailbox(folder: NSTemporaryDirectory() + "desk-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(atPath: box.folder) }

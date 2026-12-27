@@ -19,6 +19,7 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+            if let message = state.message { Notice(text: message, button: "OK") { state.say(nil) } }
             if state.turnedOn == nil { welcome } else { list }
             if let last = agents?.last {
                 Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.horizontal, 14).padding(.bottom, 8).help(last)
@@ -55,7 +56,7 @@ struct PanelView: View {
     }
 
     @ViewBuilder private var list: some View {
-        ForEach(problems, id: \.self) { Notice(text: $0, button: nil) {} }
+        ForEach(state.look.problems, id: \.self) { Notice(text: $0, button: nil) {} }
         if state.look.isLockedOut {
             Notice(text: "macOS doesn't let Puddle read \(state.sourceName), so new captures stay there.", button: "Open Settings") { state.openPrivacy() }
         }
@@ -87,8 +88,6 @@ struct PanelView: View {
         let place = showsKept ? "in the puddle" : "among the kept ones"
         return elsewhere == 0 ? "Nothing has these words." : "Nothing here, but \(elsewhere) \(place)."
     }
-
-    private var problems: [String] { (state.message.map { [$0] } ?? []) + state.look.problems }
 
     private var footer: some View {
         HStack {
