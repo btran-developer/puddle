@@ -61,7 +61,8 @@ final class PinBoard {
     // MARK: Changing
 
     func add(x: Double, y: Double) {
-        leave(chosen)
+        // One that is still empty was a click by mistake, and goes along. Another one in its place would lose the keyboard.
+        if let chosen, pins.contains(where: { $0.id == chosen && $0.plain.isEmpty }) { return move(chosen, x: x, y: y) }
         guard pins.count < Pins.most else { return }
         let pin = Pin(x: x, y: y)
         pins.append(pin)
@@ -119,6 +120,16 @@ final class PinBoard {
     }
 }
 
+/// Puddle has no File menu, so nothing else answers Command-W.
+private final class PinWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        guard event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command, event.charactersIgnoringModifiers?.lowercased() == "w" else { return false }
+        performClose(nil)
+        return true
+    }
+}
+
 /// The windows with pictures to pin notes to, one for each picture.
 final class PinWindows: NSObject, NSWindowDelegate {
     private var open: [(window: NSWindow, board: PinBoard)] = []
@@ -127,11 +138,11 @@ final class PinWindows: NSObject, NSWindowDelegate {
         NSApp.activate()
         if let there = open.first(where: { $0.board.path == capture.path }) { return there.window.makeKeyAndOrderFront(nil) }
         let board = PinBoard(capture, state: state)
-        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        let window = PinWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = capture.name
         window.isReleasedWhenClosed = false
-        window.contentMinSize = NSSize(width: 620, height: 360)
-        window.contentView = NSHostingView(rootView: PinView(board: board))
+        // The view sets the window's smallest size, and overwrites `contentMinSize`.
+        window.contentView = NSHostingView(rootView: PinView(board: board).frame(minWidth: 620, minHeight: 360))
         window.setContentSize(Self.size(for: Marks.size(of: capture.url), on: NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 800)))
         window.delegate = self
         window.center()
