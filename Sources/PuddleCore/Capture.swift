@@ -10,16 +10,20 @@ public struct Capture: Equatable, Identifiable, Sendable {
     public let taken: Date
     /// Nothing for a kept one, and for one that Puddle couldn't mark. Neither ever dries up.
     public let stamp: Stamp?
+    /// The name of the pack it is in. There it stays.
+    public let pack: String?
 
-    public init(path: String, kind: Kind, isKept: Bool, taken: Date, stamp: Stamp?) {
+    public init(path: String, kind: Kind, isKept: Bool, taken: Date, stamp: Stamp?, pack: String? = nil) {
         self.path = path
         self.kind = kind
         self.isKept = isKept
         self.taken = taken
         self.stamp = stamp
+        self.pack = pack
     }
 
     public var id: String { path }
+    public var isInPuddle: Bool { !isKept && pack == nil }
     public var url: URL { URL(fileURLWithPath: path) }
     public var name: String { url.lastPathComponent }
 

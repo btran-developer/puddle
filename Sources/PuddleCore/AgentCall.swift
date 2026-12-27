@@ -5,6 +5,10 @@ public enum AgentCall: Codable, Equatable, Sendable {
     case latest(LatestKind)
     case find(String)
     case add(String)
+    /// Into the pack that the person is collecting now.
+    case addToPack(String, note: String?)
+    /// The pack with these words in its name. Without any, the one being collected, or the newest.
+    case pack(String)
 
     public enum LatestKind: String, Codable, Sendable { case any, screenshot, recording }
 
@@ -12,6 +16,8 @@ public enum AgentCall: Codable, Equatable, Sendable {
         usage: puddle latest [--screenshot | --recording]  prints the path of the newest capture
                puddle find <words>                          prints the captures that have all these words in their name or picture, newest first
                puddle add <file>                            puts a copy of a picture or recording into Puddle
+               puddle add <file> --pack [--note <words>]    puts it into the pack that the user is collecting now, with a note
+               puddle pack [<words>]                        prints a pack: its notes, pictures and stills from recordings, in order
         """
 
     public enum Mistake: Error, Equatable { case usage, wantsHelp }
@@ -34,8 +40,15 @@ public enum AgentCall: Codable, Equatable, Sendable {
             guard !words.isEmpty else { throw .usage }
             return .find(words)
         case "add":
-            guard rest.count == 1, !rest[0].isEmpty else { throw .usage }
-            return .add(rest[0].hasPrefix("/") ? rest[0] : folder + "/" + rest[0])
+            guard let file = rest.first, !file.isEmpty else { throw .usage }
+            let path = file.hasPrefix("/") ? file : folder + "/" + file
+            if rest.count == 1 { return .add(path) }
+            guard rest[1] == "--pack" else { throw .usage }
+            if rest.count == 2 { return .addToPack(path, note: nil) }
+            let note = rest.dropFirst(3).joined(separator: " ")
+            guard rest[2] == "--note", !note.allSatisfy(\.isWhitespace) else { throw .usage }
+            return .addToPack(path, note: note)
+        case "pack": return .pack(rest.joined(separator: " "))
         default: throw .usage
         }
     }
@@ -49,8 +62,14 @@ public enum AgentCall: Codable, Equatable, Sendable {
         case .latest(let kind):
             return Array(newest.first { kind == .any || $0.kind == (kind == .screenshot ? .screenshot : .recording) }.map { [$0] } ?? [])
         case .find(let query): return Array(newest.filter { Search.matches(query, name: $0.name, text: words[$0.path]) }.prefix(Self.most))
-        case .add: return []
+        case .add, .addToPack, .pack: return []
         }
+    }
+
+    /// - Parameter collecting: the path of the pack that the person is collecting now.
+    public static func pick(_ words: String, from packs: [Pack], collecting: String?) -> Pack? {
+        let newest = packs.sorted { ($0.path == collecting ? 1 : 0, $0.started, $0.path) > ($1.path == collecting ? 1 : 0, $1.started, $1.path) }
+        return newest.first { Search.matches(words, name: $0.name, text: nil) }
     }
 
     /// The project a folder belongs to: the closest one around it with a `.git`, or the folder itself.

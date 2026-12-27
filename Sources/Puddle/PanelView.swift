@@ -5,13 +5,17 @@ import SwiftUI
 struct PanelView: View {
     let state: AppState
     let agents: AgentDesk?
-    @State private var showsKept = false
+    enum Tab { case puddle, kept, packs }
+    @State private var tab: Tab
+    @State private var openedPack: String?
     @State private var query: String
 
-    init(state: AppState, agents: AgentDesk? = nil, query: String = "") {
+    init(state: AppState, agents: AgentDesk? = nil, query: String = "", tab: Tab = .puddle, openedPack: String? = nil) {
         self.state = state
         self.agents = agents
         _query = State(initialValue: query)
+        _tab = State(initialValue: tab)
+        _openedPack = State(initialValue: openedPack)
     }
 
     private var isSearching: Bool { !query.allSatisfy(\.isWhitespace) }
@@ -64,16 +68,26 @@ struct PanelView: View {
             Notice(text: Voice.tidy(state.look.older.count, folder: state.sourceName), button: "Move into Puddle") { state.tidy() }
                 .help("They get the full \(Drying.days) days from now.")
         }
-        Picker("Show", selection: $showsKept) {
-            Text("In the puddle").tag(false)
-            Text("Kept").tag(true)
+        if let pack = state.collecting {
+            Notice(text: "New captures go into “\(pack.name)”.", button: "Finish") { state.finishPack() }
+        }
+        Picker("Show", selection: $tab) {
+            Text("In the puddle").tag(Tab.puddle)
+            Text("Kept").tag(Tab.kept)
+            Text("Packs").tag(Tab.packs)
         }
         .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 12).padding(.bottom, 8)
-        TextField("Search names and the text inside", text: $query)
-            .textFieldStyle(.roundedBorder).padding(.horizontal, 12).padding(.bottom, 8)
-        let captures = state.captures(kept: showsKept, matching: query)
+        if tab != .packs || !state.look.packs.contains(where: { $0.path == openedPack }) {
+            TextField("Search names and the text inside", text: $query)
+                .textFieldStyle(.roundedBorder).padding(.horizontal, 12).padding(.bottom, 8)
+        }
+        if tab == .packs { PacksView(state: state, query: query, opened: $openedPack) } else { captureList }
+    }
+
+    @ViewBuilder private var captureList: some View {
+        let captures = state.captures(kept: tab == .kept, matching: query)
         if captures.isEmpty {
-            Text(isSearching ? nothingFound : showsKept ? "Captures you keep show up here." : "New captures show up here.")
+            Text(isSearching ? nothingFound : tab == .kept ? "Captures you keep show up here." : "New captures show up here.")
                 .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
         } else {
             ScrollView {
@@ -84,9 +98,11 @@ struct PanelView: View {
     }
 
     private var nothingFound: String {
-        let elsewhere = state.captures(kept: !showsKept, matching: query).count
-        let place = showsKept ? "in the puddle" : "among the kept ones"
-        return elsewhere == 0 ? "Nothing has these words." : "Nothing here, but \(elsewhere) \(place)."
+        let captures = state.captures(kept: tab != .kept, matching: query).count, packs = state.packs(matching: query).count
+        let places = [
+            captures == 0 ? nil : "\(captures) " + (tab == .kept ? "in the puddle" : "among the kept ones"), packs == 0 ? nil : packs == 1 ? "1 pack" : "\(packs) packs",
+        ].compactMap(\.self)
+        return places.isEmpty ? "Nothing has these words." : "Nothing here, but \(places.joined(separator: " and "))."
     }
 
     private var footer: some View {
@@ -129,7 +145,7 @@ private struct AgentsMenu: View {
     }
 }
 
-private struct Notice: View {
+struct Notice: View {
     let text: String
     let button: String?
     let action: () -> Void
@@ -193,12 +209,15 @@ private struct Row: View {
             Button("Show in Finder") { state.reveal(capture) }
             Divider()
             if capture.isKept { Button("Put Back in the Puddle") { state.letGo(capture) } } else { Button("Keep") { state.keep(capture) } }
+            if !state.look.packs.isEmpty {
+                Menu("Add to Pack") { ForEach(state.look.packs.prefix(10)) { pack in Button(pack.name) { state.add(capture, to: pack) } } }
+            }
             Button("Move to Trash") { state.discard(capture) }
         }
     }
 }
 
-private struct Thumbnail: View {
+struct Thumbnail: View {
     let capture: Capture
     @State private var picture: CGImage?
 

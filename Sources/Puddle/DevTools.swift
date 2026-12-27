@@ -1,4 +1,6 @@
+import AVFoundation
 import AppKit
+import PDFKit
 import PuddleCore
 import SwiftUI
 import Synchronization
@@ -38,7 +40,65 @@ private struct Sandbox {
         return path
     }
 
+    /// A recording of three seconds: teal, then orange, then teal with a white window.
+    func film(_ path: String) async throws {
+        let writer = try AVAssetWriter(outputURL: URL(fileURLWithPath: path), fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 640, AVVideoHeightKey: 360])
+        let frames = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        writer.add(input)
+        guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+        writer.startSession(atSourceTime: .zero)
+        for number in 0..<30 {
+            var made: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_32BGRA, [kCVPixelBufferCGBitmapContextCompatibilityKey: true] as CFDictionary, &made)
+            guard let frame = made else { throw CocoaError(.fileWriteUnknown) }
+            CVPixelBufferLockBaseAddress(frame, [])
+            let context = CGContext(
+                data: CVPixelBufferGetBaseAddress(frame), width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(frame),
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+            context?.setFillColor(number / 10 == 1 ? CGColor(red: 1, green: 0.6, blue: 0.1, alpha: 1) : CGColor(red: 0.1, green: 0.4, blue: 0.5, alpha: 1))
+            context?.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
+            if number / 10 == 2 {
+                context?.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+                context?.fill(CGRect(x: 180, y: 100, width: 280, height: 160))
+            }
+            CVPixelBufferUnlockBaseAddress(frame, [])
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            frames.append(frame, withPresentationTime: CMTime(value: CMTimeValue(number), timescale: 10))
+        }
+        input.markAsFinished()
+        await writer.finishWriting()
+        if writer.status != .completed { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    }
+
+    /// A pack as somebody could have made it, without its recording when that can't be written.
+    func makePack() async throws -> String {
+        let pack = try pond.startPack("Checkout bug")
+        func add(_ path: String, minutes: Double, note: String?) throws {
+            try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: (minutes - 10) * 60)], ofItemAtPath: path)
+            let new = try pond.add(path, toPack: pack)
+            if let note { try pond.setNote(note, at: new + ".txt", was: nil) }
+        }
+        try add(try make("Screenshot 1.png", color: .systemTeal), minutes: 0, note: "The total sits on top of the Pay button.")
+        let recording = desktop + "/Screen Recording 1.mov"
+        try await film(recording)
+        try add(recording, minutes: 1, note: "Pay now spins and never finishes.")
+        let note = try pond.addNote("Only happens with a saved card. Chrome, 1280 wide.", toPack: pack)
+        try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -7 * 60)], ofItemAtPath: note)
+        try add(try make("Screenshot 2.png", color: .systemOrange), minutes: 4, note: nil)
+        try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -11 * 60)], ofItemAtPath: pack)
+        return pack
+    }
+
     func remove() { try? FileManager.default.removeItem(atPath: root) }
+}
+
+/// Runs something that takes its time, and keeps the main queue going meanwhile.
+private func wait<Value>(for work: @escaping () async -> Value) -> Value {
+    var value: Value?
+    Task { value = await work() }
+    while value == nil { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+    return value!
 }
 
 /// What the unit tests can't see: real extended attributes on a real Mac disk.
@@ -92,15 +152,50 @@ enum SelfCheck {
             _ = Attribute.write(Data([1]), Attribute.recording, on: film)
             check("finds a recording by its own note", try box.pond.found(in: box.desktop, isMarked: isMarked).map(\.kind) == [.recording])
             check("goes when it is dry", try box.pond.tend(now: start + 7 * day).dried == ["Screenshot.png"])
+            try checkPacks(box, check)
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 12
+        return failed == 0 && passed == 18
+    }
+
+    private static func checkPacks(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
+        let path = try wait { () -> Result<String, any Error> in do { return .success(try await box.makePack()) } catch { return .failure(error) } }.get()
+        let pack = try box.pond.lookAtPacks()[0]
+        check("a pack is in the order things were made", pack.items.map { ($0.id as NSString).lastPathComponent } == ["Screenshot 1.png", "Screen Recording 1.mov", "Note.txt", "Screenshot 2.png"])
+        check("what is in a pack was here, and has no stamp", pack.captures.allSatisfy { FileStamps().wasHere($0.path) && FileStamps().stamp(of: $0.path) == nil })
+        try box.pond.setNote("Changed", at: path + "/Note.txt", was: "Only happens with a saved card. Chrome, 1280 wide.")
+        check("a changed note keeps its place", try box.pond.lookAtPacks()[0].items.map(\.id) == pack.items.map(\.id))
+        let scratch = Scratch(folder: box.root + "/Scratch")
+        let stills = wait { await scratch.stills(of: pack.captures) }
+        let found = stills.values.first ?? []
+        check("stills show each part of a recording", found.count == 3 && zip(found, 0...).allSatisfy { Int($0.seconds) == $1 })
+        let report = wait { () -> PDFDocument? in
+            guard let file = try? await scratch.report(named: pack.name), await PackReport.write(pack, stills: stills, to: file) else { return nil }
+            return PDFDocument(url: file)
+        }
+        check("a report holds the notes", report.map { $0.pageCount > 0 && ["Checkout bug", "never finishes", "saved card", "At 0:01"].allSatisfy(($0.string ?? "").contains) } ?? false)
+        wait { await scratch.forget(allBut: []) }
+        check("stills go with their recording", found.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
     }
 }
 
 /// A picture of the window with made-up captures, without showing it.
 enum Picture {
-    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, query: String) -> Bool {
+    enum Packs { case none, list, inside }
+
+    /// The PDF of a made-up pack.
+    static func report(to path: String) -> Bool {
+        guard let box = try? Sandbox() else { return false }
+        defer { box.remove() }
+        return wait {
+            guard (try? await box.makePack()) != nil, let pack = try? box.pond.lookAtPacks().first else { return false }
+            let stills = await Scratch(folder: box.root + "/Scratch").stills(of: pack.captures)
+            print(pack.text(stills: stills))
+            return await PackReport.write(pack, stills: stills, to: URL(fileURLWithPath: path))
+        }
+    }
+
+    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, packs: Packs, query: String) -> Bool {
         NSApplication.shared.setActivationPolicy(.prohibited)
         guard let box = try? Sandbox(), let settings = UserDefaults(suiteName: "dev.btran.puddle.picture") else { return false }
         defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.picture") }
@@ -117,9 +212,11 @@ enum Picture {
         if !isNew { settings.set(Date.now, forKey: "turnedOn"); settings.set(true, forKey: "paused") }
         let state = AppState(pond: box.pond, settings: settings, notices: nil)
         // Never looks at the real folder that captures are saved in.
-        let captures = (try? box.pond.look(now: .now)) ?? []
-        state.showSample(captures, words: Dictionary(uniqueKeysWithValues: captures.map { ($0.path, $0.hasDefaultName ? "Settings" : "Checkout\nPayment declined. Try another card.") }))
-        let view = NSHostingView(rootView: PanelView(state: state, query: query).background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
+        if packs != .none { _ = try? wait { () -> Result<String, any Error> in do { return .success(try await box.makePack()) } catch { return .failure(error) } }.get() }
+        let shownPacks = (try? box.pond.lookAtPacks()) ?? []
+        let captures = ((try? box.pond.look(now: .now)) ?? []) + shownPacks.flatMap(\.captures)
+        state.showSample(captures, packs: shownPacks, words: Dictionary(uniqueKeysWithValues: captures.map { ($0.path, $0.hasDefaultName ? "Settings" : "Checkout\nPayment declined. Try another card.") }))
+        let view = NSHostingView(rootView: PanelView(state: state, query: query, tab: packs == .none ? .puddle : .packs, openedPack: packs == .inside ? shownPacks.first?.path : nil).background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         window.contentView = view

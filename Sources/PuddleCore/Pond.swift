@@ -13,11 +13,11 @@ public protocol Trashing: Sendable {
     func trash(_ path: String) throws
 }
 
-/// Puddle's folder: `Captures` dries up, `Kept` doesn't. The files are the only record, so whatever somebody moves in Finder or FXer counts.
+/// Puddle's folder: `Captures` dries up, `Kept` and `Packs` don't. The files are the only record, so whatever somebody moves in Finder or FXer counts.
 public struct Pond: Sendable {
     public let root: String
-    private let stamps: any StampKeeping
-    private let trash: any Trashing
+    let stamps: any StampKeeping
+    let trash: any Trashing
 
     public init(root: String, stamps: any StampKeeping, trash: any Trashing) {
         self.root = root
@@ -73,7 +73,7 @@ public struct Pond: Sendable {
 
     /// Captures that macOS saved in a folder. One that was dragged out of the puddle is there on purpose, so it is not caught again.
     public func found(in folder: String, isMarked: (_ path: String) -> Bool) throws -> [Found] {
-        guard folder != captures, folder != kept else { return [] }
+        guard folder != captures, folder != kept, folder != packs, !folder.hasPrefix(packs + "/") else { return [] }
         return try Self.files(in: folder) { path in
             let name = (path as NSString).lastPathComponent
             guard let kind = CaptureSign.made(name: name, isMarked: isMarked(path)) else { return nil }
@@ -95,13 +95,18 @@ public struct Pond: Sendable {
     /// For agents: leaves the original where it is. Only a plain picture or movie.
     @discardableResult
     public func addCopy(of path: String, now: Date) throws -> String {
+        let new = try copy(path, to: captures)
+        _ = stamps.set(Stamp(arrived: now), on: new)
+        return new
+    }
+
+    func copy(_ path: String, to folder: String) throws -> String {
         let name = (path as NSString).lastPathComponent
         guard CaptureSign.kind(name: name) != nil, let about = try? FileManager.default.attributesOfItem(atPath: path),
             about[.type] as? FileAttributeType == .typeRegular
         else { throw CocoaError(.fileReadUnsupportedScheme) }
-        let new = try free(name, in: captures)
+        let new = try free(name, in: folder)
         try FileManager.default.copyItem(atPath: path, toPath: new)
-        _ = stamps.set(Stamp(arrived: now), on: new)
         return new
     }
 
@@ -146,7 +151,7 @@ public struct Pond: Sendable {
     }
 
     /// Never over another file: that one keeps its name, and this one gets a number.
-    private func move(_ path: String, to folder: String) throws -> String {
+    func move(_ path: String, to folder: String) throws -> String {
         if (path as NSString).deletingLastPathComponent == folder { return path }
         let new = try free((path as NSString).lastPathComponent, in: folder)
         // Refuses when something took the name just now.
@@ -154,11 +159,11 @@ public struct Pond: Sendable {
         return new
     }
 
-    private func free(_ wanted: String, in folder: String) throws -> String {
-        let name = wanted as NSString
+    func free(_ wanted: String, in folder: String, hasExtension: Bool = true) throws -> String {
+        let name = hasExtension ? (wanted as NSString).deletingPathExtension : wanted
+        let ending = hasExtension && !(wanted as NSString).pathExtension.isEmpty ? "." + (wanted as NSString).pathExtension : ""
         for number in 1...999 {
-            let free = number == 1 ? name as String : "\(name.deletingPathExtension) \(number)" + (name.pathExtension.isEmpty ? "" : "." + name.pathExtension)
-            let new = folder + "/" + free
+            let new = folder + "/" + (number == 1 ? wanted : "\(name) \(number)\(ending)")
             // A broken link is something, too.
             if (try? FileManager.default.attributesOfItem(atPath: new)) == nil { return new }
         }

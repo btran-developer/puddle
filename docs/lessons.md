@@ -45,3 +45,10 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A `hashValue` of `Data` says nothing about whether two pictures are the same.** It covers only the first bytes, so a test found that the menu bar label never changed, though it did. → Compare the data itself,
   and doubt a test that gives the same answer for everything.
 - **The menu bar label is drawn again after every look,** also when nothing in it changed. → `MenuBarFrog` keeps each icon it made. There are only seven.
+- **A border after a frame surrounds the frame, not the picture.** In the report the last still had a large empty box beside it. → `.border` before `.frame`. Turn a new report into pictures and look at it:
+  the check that its words are there passed all the time.
+- **A long paragraph was cut inside a word,** because the report split it after 600 letters. Notes with short lines didn't show that. → Try a report with a long paragraph, a tall picture, a wide one and a broken one.
+- **The note field can be typed into without a window on the screen.** Put the view into an `NSWindow` whose `isKeyWindow` is true, make the field first responder, and give its editor one letter after another.
+  → Look for the empty field by `isEmpty`: every text has the prefix "", so a test typed into the wrong note and blamed the app.
+- **A test with a whole `AppState` that is turned on would move real captures,** because it looks where macOS saves them. → Compile it from copies whose save folder, mailbox and scratch folder are inside `dist`, with
+  settings of their own.

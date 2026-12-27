@@ -9,8 +9,9 @@ enum Main {
         if arguments.contains("--check") { exit(SelfCheck.run() ? 0 : 1) }
         if let index = arguments.firstIndex(of: "--picture"), arguments.indices.contains(index + 1) {
             let search = arguments.firstIndex(of: "--search").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
-            exit(Picture.take(to: arguments[index + 1], isDark: arguments.contains("--dark"), isNew: arguments.contains("--new"), isEmpty: arguments.contains("--empty"), query: search ?? "") ? 0 : 1)
+            exit(Picture.take(to: arguments[index + 1], isDark: arguments.contains("--dark"), isNew: arguments.contains("--new"), isEmpty: arguments.contains("--empty"), packs: arguments.contains("--packs") ? .list : arguments.contains("--pack") ? .inside : .none, query: search ?? "") ? 0 : 1)
         }
+        if let index = arguments.firstIndex(of: "--report"), arguments.indices.contains(index + 1) { exit(Picture.report(to: arguments[index + 1]) ? 0 : 1) }
         // A mistyped option must not start the app with the real folder.
         if let unknown = arguments.dropFirst().first(where: { $0.hasPrefix("--") }) {
             FileHandle.standardError.write(Data("unknown option: \(unknown)\n".utf8))
