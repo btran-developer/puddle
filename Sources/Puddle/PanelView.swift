@@ -5,6 +5,14 @@ import SwiftUI
 struct PanelView: View {
     let state: AppState
     @State private var showsKept = false
+    @State private var query: String
+
+    init(state: AppState, query: String = "") {
+        self.state = state
+        _query = State(initialValue: query)
+    }
+
+    private var isSearching: Bool { !query.allSatisfy(\.isWhitespace) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -55,16 +63,24 @@ struct PanelView: View {
             Text("Kept").tag(true)
         }
         .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 12).padding(.bottom, 8)
-        let captures = showsKept ? state.kept : state.drying
+        TextField("Search names and the text inside", text: $query)
+            .textFieldStyle(.roundedBorder).padding(.horizontal, 12).padding(.bottom, 8)
+        let captures = state.captures(kept: showsKept, matching: query)
         if captures.isEmpty {
-            Text(showsKept ? "Captures you keep show up here." : "New captures show up here.")
+            Text(isSearching ? nothingFound : showsKept ? "Captures you keep show up here." : "New captures show up here.")
                 .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
         } else {
             ScrollView {
-                LazyVStack(spacing: 2) { ForEach(captures) { Row(capture: $0, state: state) } }.padding(.horizontal, 6).padding(.bottom, 6)
+                LazyVStack(spacing: 2) { ForEach(captures) { Row(capture: $0, state: state, query: isSearching ? query : "") } }.padding(.horizontal, 6).padding(.bottom, 6)
             }
             .frame(height: min(CGFloat(captures.count) * 58 + 6, 420))
         }
+    }
+
+    private var nothingFound: String {
+        let elsewhere = state.captures(kept: !showsKept, matching: query).count
+        let place = showsKept ? "in the puddle" : "among the kept ones"
+        return elsewhere == 0 ? "Nothing has these words." : "Nothing here, but \(elsewhere) \(place)."
     }
 
     private var problems: [String] { (state.problem.map { [$0] } ?? []) + state.look.problems }
@@ -107,6 +123,7 @@ private struct Notice: View {
 private struct Row: View {
     let capture: Capture
     let state: AppState
+    let query: String
     @State private var isHovered = false
 
     /// macOS's own names all begin alike and get cut where they differ, so those show the time instead.
@@ -119,7 +136,9 @@ private struct Row: View {
             Thumbnail(capture: capture)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).lineLimit(1).truncationMode(.middle).help(capture.name)
-                HStack(spacing: 6) {
+                if let line = Search.line(query, in: state.words[capture.path]) {
+                    Text("“\(line)”").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).help(line)
+                } else { HStack(spacing: 6) {
                     if let days = capture.daysLeft(now: .now) {
                         PuddleMark(daysLeft: days)
                         Text(Voice.daysLeft(days))
@@ -128,7 +147,7 @@ private struct Row: View {
                     }
                     Text(capture.taken, format: .relative(presentation: .named)).foregroundStyle(.tertiary)
                 }
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 0)
             Button { state.copy(capture) } label: { Image(systemName: "doc.on.doc") }

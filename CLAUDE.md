@@ -6,10 +6,11 @@ Native Swift 6, macOS 26 or later, SwiftPM, no dependencies.
 
 - **Where code goes:** a decision goes in `PuddleCore`, with a test. Whatever needs macOS goes in `Puddle`. `Pond` is the only code that moves captures.
 - **Files are the only record.** What somebody moves in Finder or FXer counts, so never keep a list beside them.
+- **Words read in captures** are kept in one file in Application Support, only for search, and forgotten with their capture.
 - **Never lose a file.** Never overwrite, never delete, only the Trash. When in doubt, a capture stays.
 - **Move only captures** that `CaptureSign.made` recognises, and older ones only when somebody asks.
 - **Don't change macOS settings**, such as where it saves captures.
 - **Keep test versions inside this folder.** `scripts/build.sh --name idea` puts one in `dist/idea`. Never put a build, picture or note beside this folder: other projects live there.
 - **Voice:** the frog greets and warns, in `Voice.swift`. Buttons, settings and errors use plain words.
 - **Before you finish:** `scripts/check.sh`, and `scripts/build.sh` on a Mac, which also runs `--check` in the app.
-- `Puddle --picture out.png [--dark] [--new]` draws the window with made-up captures. It doesn't touch your own.
+- `Puddle --picture out.png [--dark] [--new] [--search WORDS]` draws the window with made-up captures. It doesn't touch your own.
