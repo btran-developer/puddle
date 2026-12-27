@@ -2,6 +2,7 @@
 # Rules that hold for all of the code, then the tests. Works on a Mac and on Linux.
 source "$(dirname "$0")/env.sh"
 failed=0
+if LC_ALL=C grep -qaE 'icp4|icp5' assets/Puddle.icns; then failed=1; echo "FAIL  The icon keeps its small sizes in a way that macOS shows in wrong colors. Make it with scripts/icon.sh."; fi
 # never <why> <pattern> <files allowed to have it> <where to look...>
 never() {
   local why="$1" pattern="$2" allowed="$3" hits; shift 3
@@ -16,7 +17,6 @@ never "Puddle never changes where macOS saves captures." 'screencapture.*\.set\(
 if [[ $failed == 1 ]]; then exit 1; fi
 echo "rules hold"
 never "Agents can't keep, clear or put back a capture." '\.(keep|letGo|discard|tidy|setPaused)\(' '-' Sources/Puddle/AgentDesk.swift Sources/PuddleCommand
-if LC_ALL=C grep -qaE 'icp4|icp5' assets/Puddle.icns; then failed=1; echo "FAIL  The icon keeps its small sizes in a way that macOS shows in wrong colors. Make it with scripts/icon.sh."; fi
 if [[ $failed == 1 ]]; then exit 1; fi
 for file in Sources/Puddle/*.swift; do swiftc -frontend -parse "$file"; done
 exec scripts/test.sh
