@@ -12,6 +12,8 @@ Native Swift 6, macOS 26 or later, SwiftPM, no dependencies.
 - **Move only captures** that `CaptureSign.made` recognises, and older ones only when somebody asks.
 - **Don't change macOS settings**, such as where it saves captures.
 - **Keep test versions inside this folder.** `scripts/build.sh --name idea` puts one in `dist/idea`. Never put a build, picture or note beside this folder: other projects live there.
+- **Look:** the window is plain, so that captures are the most colorful thing in it. The frog and the water live in `PondView` and the menu bar icon, follow `Scenery`, never move by themselves,
+  and never say more than the words beside them.
 - **Voice:** the frog greets and warns, in `Voice.swift`. Buttons, settings and errors use plain words.
 - **Before you finish:** `scripts/check.sh`, and `scripts/build.sh` on a Mac, which also runs `--check` in the app.
-- `Puddle --picture out.png [--dark] [--new] [--search WORDS]` draws the window with made-up captures. It doesn't touch your own.
+- `Puddle --picture out.png [--dark] [--new] [--empty] [--search WORDS]` draws the window with made-up captures. It doesn't touch your own.

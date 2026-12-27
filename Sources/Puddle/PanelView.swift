@@ -31,11 +31,11 @@ struct PanelView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 36, height: 36).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(state.greeting).font(.headline)
-                if state.isPaused { Text("Paused. New captures stay in \(state.sourceName).").font(.caption).foregroundStyle(.secondary) }
+        HStack(spacing: 12) {
+            PondView(scenery: state.scenery)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(state.greeting).font(.headline).fixedSize(horizontal: false, vertical: true)
+                if state.isPaused { Text("Paused. New captures stay in \(state.sourceName).").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 0)
         }
