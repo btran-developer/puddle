@@ -2,6 +2,8 @@
 public enum Voice {
     public static let name = "Puddle"
 
+    public static let hello = "Hello. I'm Puddle."
+
     static func count(_ number: Int) -> String {
         let words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
         return words.indices.contains(number) ? words[number] : String(number)

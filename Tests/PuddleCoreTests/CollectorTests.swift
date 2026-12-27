@@ -13,6 +13,13 @@ import Testing
         #expect(CaptureSign.made(name: "notes.txt", isMarked: true) == nil)
     }
 
+    @Test func tellsAGivenNameFromMacOSs() {
+        func isDefault(_ name: String) -> Bool { Capture(path: "/d/" + name, kind: .screenshot, isKept: false, taken: start, stamp: nil).hasDefaultName }
+        #expect(isDefault("Screenshot 2026-12-26 at 7.54.05\u{202F}PM (2).png"))
+        #expect(isDefault("Screen Recording 2026-12-26 at 7.54.25\u{202F}PM.mov"))
+        for name in ["Checkout error.png", "Screenshot of the bug.png", "Screenshot 2026-12-26.png", "Bug 2026-12-26 at 7.png"] { #expect(!isDefault(name), "\(name)") }
+    }
+
     private func file(_ name: String, made: Date = start, size: Int64 = 10, modified: Date = start) -> Found {
         Found(path: "/d/" + name, kind: .recording, made: made, modified: modified, size: size)
     }

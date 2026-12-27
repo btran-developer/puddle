@@ -23,6 +23,15 @@ public struct Capture: Equatable, Identifiable, Sendable {
     public var url: URL { URL(fileURLWithPath: path) }
     public var name: String { url.lastPathComponent }
 
+    /// Whether it still has the name that macOS gave it, which says little more than the time. Only for what the list shows, so English is enough.
+    public var hasDefaultName: Bool {
+        ["Screenshot ", "Screen Recording ", "Screen Shot "].contains { start in
+            guard name.hasPrefix(start) else { return false }
+            let rest = name.dropFirst(start.count), date = rest.prefix(10).split(separator: "-", omittingEmptySubsequences: false)
+            return date.map(\.count) == [4, 2, 2] && date.joined().allSatisfy(\.isNumber) && rest.dropFirst(10).hasPrefix(" at ")
+        }
+    }
+
     public func daysLeft(now: Date) -> Int? { stamp.map { Drying.daysLeft($0, now: now) } }
 }
 
