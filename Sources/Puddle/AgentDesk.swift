@@ -79,7 +79,7 @@ final class AgentDesk {
     }
 
     private func answer(_ request: Mailbox.Request) async -> Mailbox.Answer {
-        guard isAllowed(request.project) else { return .init(problem: "the user didn't allow it") }
+        guard await isAllowed(request.project) else { return .init(problem: "the user didn't allow it") }
         let project = (request.project as NSString).lastPathComponent
         if case .add(let path) = request.call {
             do {
@@ -96,16 +96,23 @@ final class AgentDesk {
 
     private func note(_ text: String) { last = text + ", " + Date.now.formatted(date: .omitted, time: .shortened) }
 
-    private func isAllowed(_ project: String) -> Bool {
+    private func isAllowed(_ project: String) async -> Bool {
         if allowed.contains(project) { return true }
         // An agent that asks again and again doesn't get another question at once.
         if let no = refused[project], Date.now.timeIntervalSince(no) < 600 { return false }
-        guard ask(project) else { refused[project] = .now; return false }
+        guard await ask(project) else { refused[project] = .now; return false }
         setAllowed(allowed + [project])
         return true
     }
 
-    private func ask(_ project: String) -> Bool {
+    /// From the run loop, not straight from the task: a task holds the main queue, and then Puddle catches nothing while the question is open.
+    private func ask(_ project: String) async -> Bool {
+        await withCheckedContinuation { answered in
+            RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { answered.resume(returning: self.askNow(project)) } }
+        }
+    }
+
+    private func askNow(_ project: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = "Let agents in “\((project as NSString).lastPathComponent)” use your captures?"
         alert.informativeText = "An agent working in \((project as NSString).abbreviatingWithTildeInPath) wants to use Puddle. It could then look at any capture in it, and add new ones. You can take this back in Puddle's menu, under Agents."

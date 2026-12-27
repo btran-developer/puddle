@@ -29,3 +29,6 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A question that takes the keyboard can be answered by accident,** when somebody is typing and presses Return. → The first button, which Return presses, is always the one that changes nothing. (`AgentDesk.ask`)
 - **An agent can run with another `TMPDIR`.** Then it and the app would look for each other in two places. → `Mailbox.standard` asks macOS for the folder instead of the environment.
 - **Two copies of Puddle that run at once share everything:** the folder, the settings and the questions of agents. → Quit one before starting a test version.
+- **A question inside a Swift task stops everything else.** `runModal` in a task holds the main queue: with one open, the main queue and other tasks got 0 of 20 turns, so Puddle would have caught nothing for up to
+  2 minutes. Its buttons and the timer still work, which hides it. → Start it with `RunLoop.main.perform` and wait for the answer. (`AgentDesk.ask`)
+- **An alert can be tried without showing it.** Give its window `alphaValue = 0` and the app the activation policy `.prohibited`. → Test questions like that, not on somebody's screen.
