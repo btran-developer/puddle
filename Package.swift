@@ -4,6 +4,8 @@ import PackageDescription
 var targets: [Target] = [
     // The rules. Nothing from macOS goes in, so they can be tested anywhere.
     .target(name: "PuddleCore"),
+    // What agents run, inside the app as Contents/Helpers/puddle. Not called that here, because a Mac takes "puddle" and "Puddle" for one name.
+    .executableTarget(name: "PuddleCommand", dependencies: ["PuddleCore"]),
     .testTarget(name: "PuddleCoreTests", dependencies: ["PuddleCore"]),
 ]
 #if os(macOS)

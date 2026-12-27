@@ -4,11 +4,13 @@ import SwiftUI
 
 struct PanelView: View {
     let state: AppState
+    let agents: AgentDesk?
     @State private var showsKept = false
     @State private var query: String
 
-    init(state: AppState, query: String = "") {
+    init(state: AppState, agents: AgentDesk? = nil, query: String = "") {
         self.state = state
+        self.agents = agents
         _query = State(initialValue: query)
     }
 
@@ -17,7 +19,11 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+            if let message = state.message { Notice(text: message, button: "OK") { state.say(nil) } }
             if state.turnedOn == nil { welcome } else { list }
+            if let last = agents?.last {
+                Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.horizontal, 14).padding(.bottom, 8).help(last)
+            }
             Divider()
             footer
         }
@@ -50,7 +56,7 @@ struct PanelView: View {
     }
 
     @ViewBuilder private var list: some View {
-        ForEach(problems, id: \.self) { Notice(text: $0, button: nil) {} }
+        ForEach(state.look.problems, id: \.self) { Notice(text: $0, button: nil) {} }
         if state.look.isLockedOut {
             Notice(text: "macOS doesn't let Puddle read \(state.sourceName), so new captures stay there.", button: "Open Settings") { state.openPrivacy() }
         }
@@ -83,8 +89,6 @@ struct PanelView: View {
         return elsewhere == 0 ? "Nothing has these words." : "Nothing here, but \(elsewhere) \(place)."
     }
 
-    private var problems: [String] { (state.problem.map { [$0] } ?? []) + state.look.problems }
-
     private var footer: some View {
         HStack {
             Button("Open Folder") { state.openFolder() }
@@ -94,12 +98,34 @@ struct PanelView: View {
                     Button(state.isPaused ? "Resume Catching" : "Pause Catching") { state.setPaused(!state.isPaused) }
                 }
                 Toggle("Open at Login", isOn: Binding { state.startsAtLogin } set: { state.setStartsAtLogin($0) })
+                if let agents { AgentsMenu(desk: agents) }
                 Divider()
                 Button("Quit Puddle") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: { Image(systemName: "ellipsis.circle") }
                 .menuIndicator(.hidden).fixedSize().accessibilityLabel("More")
         }
         .buttonStyle(.borderless).menuStyle(.borderlessButton).padding(.horizontal, 12).padding(.vertical, 8)
+    }
+}
+
+private struct AgentsMenu: View {
+    let desk: AgentDesk
+
+    var body: some View {
+        Menu("Agents") {
+            if desk.isSetUp {
+                Button("Remove Puddle from Your Agents") { desk.remove() }
+            } else {
+                Button("Tell Your Agents About Puddle") { desk.setUp() }
+            }
+            if !desk.allowed.isEmpty {
+                Section("May see your captures") {
+                    ForEach(desk.allowed, id: \.self) { project in
+                        Button("Stop Allowing “\((project as NSString).lastPathComponent)”") { desk.stopAllowing(project) }
+                    }
+                }
+            }
+        }
     }
 }
 

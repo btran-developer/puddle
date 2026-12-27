@@ -22,16 +22,19 @@ enum Main {
 
 struct PuddleApp: App {
     @State private var state: AppState
+    @State private var agents: AgentDesk
 
     init() {
-        let state = AppState.real()
+        let state = AppState.real(), agents = AgentDesk(state: state, settings: .standard)
         _state = State(initialValue: state)
+        _agents = State(initialValue: agents)
         state.start()
+        agents.start()
     }
 
     var body: some Scene {
         MenuBarExtra {
-            PanelView(state: state).onAppear { state.refresh() }
+            PanelView(state: state, agents: agents).onAppear { state.refresh() }
         } label: {
             Image(nsImage: MenuBarFrog.image)
             if state.nearlyDry > 0 { Text(String(state.nearlyDry)) }

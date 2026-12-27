@@ -1,0 +1,128 @@
+import AppKit
+import Observation
+import PuddleCore
+
+/// Answers the `puddle` command, after asking once for each project. This guides agents that behave. It is no lock, because the captures are ordinary files.
+@Observable
+final class AgentDesk {
+    private(set) var allowed: [String]
+    private(set) var isSetUp = false
+    /// What an agent got last, for the person to see.
+    private(set) var last: String?
+
+    @ObservationIgnored private let state: AppState
+    @ObservationIgnored private let settings: UserDefaults
+    @ObservationIgnored private let box = Mailbox()
+    @ObservationIgnored private var watch: FolderWatch?
+    @ObservationIgnored private var isAnswering = false
+    @ObservationIgnored private var refused: [String: Date] = [:]
+    @ObservationIgnored private let skill = AgentSkill(
+        home: NSHomeDirectory(), command: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/puddle").path)
+
+    init(state: AppState, settings: UserDefaults) {
+        self.state = state
+        self.settings = settings
+        allowed = settings.stringArray(forKey: "allowedProjects") ?? []
+    }
+
+    func start() {
+        isSetUp = skill.isInstalled
+        openBox()
+    }
+
+    private func openBox() {
+        guard (try? box.open()) != nil else { return }
+        // macOS tidies its temporary folder now and then, also this one.
+        watch = FolderWatch(box.folder) { [weak self] in
+            guard let self else { return }
+            if watch?.isAlive == false { openBox() }
+            answerAll()
+        }
+        answerAll()
+    }
+
+    // MARK: Setting up
+
+    func setUp() {
+        let problem = skill.install()
+        isSetUp = skill.isInstalled
+        state.say(problem ?? "Your agents know about Puddle from their next session on.")
+    }
+
+    func remove() {
+        let problem = skill.uninstall()
+        isSetUp = skill.isInstalled
+        state.say(problem)
+    }
+
+    func stopAllowing(_ project: String) { setAllowed(allowed.filter { $0 != project }) }
+
+    private func setAllowed(_ projects: [String]) {
+        allowed = projects
+        settings.set(projects, forKey: "allowedProjects")
+    }
+
+    // MARK: Answering
+
+    /// One after another, so there is never more than one question on the screen.
+    private func answerAll() {
+        guard !isAnswering else { return }
+        isAnswering = true
+        Task {
+            while true {
+                let requests = box.take()
+                if requests.isEmpty { break }
+                for request in requests { box.answer(request, with: await answer(request)) }
+            }
+            isAnswering = false
+        }
+    }
+
+    private func answer(_ request: Mailbox.Request) async -> Mailbox.Answer {
+        guard await isAllowed(request.project) else { return .init(problem: "the user didn't allow it") }
+        let project = (request.project as NSString).lastPathComponent
+        if case .add(let path) = request.call {
+            do {
+                let new = try await state.addCopy(of: path)
+                note("“\(project)” added \((new as NSString).lastPathComponent)")
+                return .init(lines: [new])
+            } catch { return .init(problem: "could not add \(path). It has to be a picture or a movie that Puddle may read") }
+        }
+        let found = request.call.pick(from: await state.settled(), words: state.words)
+        guard let first = found.first else { return .init(problem: "nothing found") }
+        note(found.count == 1 ? "“\(project)” got \(first.name)" : "“\(project)” got \(found.count) captures")
+        return .init(lines: found.map(\.path))
+    }
+
+    private func note(_ text: String) { last = text + ", " + Date.now.formatted(date: .omitted, time: .shortened) }
+
+    private func isAllowed(_ project: String) async -> Bool {
+        if allowed.contains(project) { return true }
+        // An agent that asks again and again doesn't get another question at once.
+        if let no = refused[project], Date.now.timeIntervalSince(no) < 600 { return false }
+        guard await ask(project) else { refused[project] = .now; return false }
+        setAllowed(allowed + [project])
+        return true
+    }
+
+    /// From the run loop, not straight from the task: a task holds the main queue, and then Puddle catches nothing while the question is open.
+    private func ask(_ project: String) async -> Bool {
+        await withCheckedContinuation { answered in
+            RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { answered.resume(returning: self.askNow(project)) } }
+        }
+    }
+
+    private func askNow(_ project: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Let agents in “\((project as NSString).lastPathComponent)” use your captures?"
+        alert.informativeText = "An agent working in \((project as NSString).abbreviatingWithTildeInPath) wants to use Puddle. It could then look at any capture in it, and add new ones. You can take this back in Puddle's menu, under Agents."
+        // First, so that Return means no: the question can come up while somebody is typing.
+        alert.addButton(withTitle: "Don't Allow")
+        alert.addButton(withTitle: "Allow")
+        NSApp.activate()
+        let patience = Timer(timeInterval: 120, repeats: false) { _ in MainActor.assumeIsolated { NSApp.abortModal() } }
+        RunLoop.main.add(patience, forMode: .common)
+        defer { patience.invalidate() }
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+}

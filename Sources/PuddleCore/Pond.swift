@@ -92,6 +92,19 @@ public struct Pond: Sendable {
         return new
     }
 
+    /// For agents: leaves the original where it is. Only a plain picture or movie.
+    @discardableResult
+    public func addCopy(of path: String, now: Date) throws -> String {
+        let name = (path as NSString).lastPathComponent
+        guard CaptureSign.kind(name: name) != nil, let about = try? FileManager.default.attributesOfItem(atPath: path),
+            about[.type] as? FileAttributeType == .typeRegular
+        else { throw CocoaError(.fileReadUnsupportedScheme) }
+        let new = try free(name, in: captures)
+        try FileManager.default.copyItem(atPath: path, toPath: new)
+        _ = stamps.set(Stamp(arrived: now), on: new)
+        return new
+    }
+
     @discardableResult
     public func keep(_ path: String) throws -> String {
         let new = try move(path, to: kept)
@@ -134,16 +147,20 @@ public struct Pond: Sendable {
 
     /// Never over another file: that one keeps its name, and this one gets a number.
     private func move(_ path: String, to folder: String) throws -> String {
-        let name = (path as NSString).lastPathComponent as NSString
         if (path as NSString).deletingLastPathComponent == folder { return path }
+        let new = try free((path as NSString).lastPathComponent, in: folder)
+        // Refuses when something took the name just now.
+        try FileManager.default.moveItem(atPath: path, toPath: new)
+        return new
+    }
+
+    private func free(_ wanted: String, in folder: String) throws -> String {
+        let name = wanted as NSString
         for number in 1...999 {
             let free = number == 1 ? name as String : "\(name.deletingPathExtension) \(number)" + (name.pathExtension.isEmpty ? "" : "." + name.pathExtension)
             let new = folder + "/" + free
             // A broken link is something, too.
-            if (try? FileManager.default.attributesOfItem(atPath: new)) != nil { continue }
-            // Refuses when something took the name just now.
-            try FileManager.default.moveItem(atPath: path, toPath: new)
-            return new
+            if (try? FileManager.default.attributesOfItem(atPath: new)) == nil { return new }
         }
         throw CocoaError(.fileWriteFileExists)
     }

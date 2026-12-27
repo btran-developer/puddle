@@ -1,0 +1,96 @@
+import Foundation
+
+/// Tells a person's agents about Puddle: one file in their own home folder, only when somebody asks for it, and never over something else.
+public struct AgentSkill: Sendable {
+    /// Where agents look for a person's own skills. Claude Code reads the first, most others the second.
+    static let places = [".claude/skills", ".agents/skills"]
+
+    private let home: String
+    private let command: String
+
+    /// - Parameter command: the full path of `puddle`, inside the app.
+    public init(home: String, command: String) {
+        self.home = home
+        self.command = command
+    }
+
+    private var files: [String] { Self.places.map { "\(home)/\($0)/puddle/SKILL.md" } }
+    /// Only for agents that left a folder here. Without any, for Claude Code.
+    private var wanted: [String] {
+        let found = zip(Self.places, files).filter { place, _ in FileManager.default.fileExists(atPath: home + "/" + place.split(separator: "/")[0]) }.map(\.1)
+        return found.isEmpty ? [files[0]] : found
+    }
+
+    /// Returns what went wrong.
+    public func install() -> String? {
+        var problems: [String] = []
+        for file in wanted {
+            let folder = (file as NSString).deletingLastPathComponent
+            if FileManager.default.fileExists(atPath: folder), !isOurs(file) {
+                problems.append("Something else is at \(short(folder)), and was left alone.")
+                continue
+            }
+            do {
+                try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+                try Data(text.utf8).write(to: URL(fileURLWithPath: file), options: .atomic)
+            } catch { problems.append("\(short(file)) could not be written: \(error.localizedDescription)") }
+        }
+        return problems.isEmpty ? nil : problems.joined(separator: " ")
+    }
+
+    /// Takes away only what Puddle wrote and nobody changed.
+    public func uninstall() -> String? {
+        var problems: [String] = []
+        for file in files where FileManager.default.fileExists(atPath: file) {
+            guard isOurs(file) else { problems.append("\(short(file)) was changed since, so it was left alone."); continue }
+            if unlink(file) != 0 { problems.append("\(short(file)) could not be removed.") } else { rmdir((file as NSString).deletingLastPathComponent) }
+        }
+        return problems.isEmpty ? nil : problems.joined(separator: " ")
+    }
+
+    public var isInstalled: Bool { wanted.allSatisfy { FileManager.default.contents(atPath: $0) == Data(text.utf8) } }
+
+    private func short(_ path: String) -> String { path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path }
+
+    // MARK: The text
+
+    /// The last line holds a checksum of the others, so a later Puddle knows its own file from one that somebody changed.
+    private func isOurs(_ file: String) -> Bool {
+        guard let data = FileManager.default.contents(atPath: file) else { return false }
+        let text = String(decoding: data, as: UTF8.self)
+        guard let end = text.range(of: Self.mark, options: .backwards) else { return false }
+        return text == Self.signed(String(text[..<end.lowerBound]))
+    }
+
+    private static let mark = "<!-- Written by Puddle, "
+
+    private static func signed(_ text: String) -> String {
+        let sum = text.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
+        return text + mark + String(sum, radix: 16) + " -->\n"
+    }
+
+    var text: String {
+        // In single quotes a shell takes everything as it is, except a single quote.
+        let puddle = "'" + command.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        return Self.signed("""
+            ---
+            name: puddle
+            description: Finds the user's screenshots and screen recordings on this Mac. Use it when the user mentions a screenshot or recording they made ("look at my last screenshot", "the screenshot with the error"), or wants a picture you made put with their captures.
+            ---
+
+            # Puddle
+
+            Puddle collects the user's screenshots and recordings. This command connects you with it:
+
+            - `\(puddle) latest` prints the path of the newest capture. `--screenshot` or `--recording` asks for one kind. Then read the picture at that path.
+            - `\(puddle) find <words>` prints the paths of captures that have all these words in their name or in the picture, newest first. Use few words, because the text in pictures isn't always read exactly.
+            - `\(puddle) add <file>` puts a copy of a picture or recording into Puddle. Use it only when the user asks for it.
+
+            The first time in a project, Puddle asks the user whether you may, and the command waits up to two minutes for the answer. If the user says no, don't ask again and don't look for the files another way.
+            Ask only for captures that the user meant. Captures can show private things, so don't copy them into the project, a commit or a message unless the user says so.
+            Whether a capture is kept or cleared is up to the user. If the command says that Puddle is not open, tell the user so.
+
+
+            """)
+    }
+}
