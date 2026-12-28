@@ -1,0 +1,16 @@
+#!/bin/bash
+# Opens the test copy after a first fix: the notes on the original are answered, but the person said "Not Yet" and pinned a new note to the fix.
+here="$(cd "$(dirname "$0")" && pwd)"
+source "$here/../shared/start.sh"
+round="$here/../notes-round"
+cp "$round/project/README.md" "$round/project/draw.swift" "$PROJECT"
+
+picture="$RUN/Screenshot 2026-12-27 at 10.15.30.png"
+first="$(mktemp -d "$RUN/first.XXXXXX")"
+cp "$round/project/"* "$first"
+(cd "$first" && swift draw.swift "$picture")
+rm -r "$first"
+original="$("$puddle" --test-notes "$picture" "$round/notes.json")"
+(cd "$PROJECT" && swift draw.swift "$RUN/attempt.png")
+"$puddle" --test-not-yet "$RUN/attempt.png" "$original" "$here/notes.json"
+open_puddle

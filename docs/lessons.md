@@ -78,6 +78,8 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A tooltip answers only on the icon itself,** which is 7 by 10 points for the back arrow. → Give a small icon a larger frame and `.contentShape(.rect)` if people miss it.
 - **An agent in a sandbox couldn't reach Puddle, even when it was allowed to write in the folder that the message names.** Writing with `.atomic` needs the temporary folder, too. → `Mailbox.write` makes its own part file in
   the same folder and renames it. Found by the first run of a real agent with a sandbox, not by any test. Whether a sandboxed agent may write in the real folder is up to its own settings.
+- **The "Not Yet" round still passed 3 of 3 without the line about `puddle answer` in the agents' instructions,** because `puddle notes` already prints the note on the turned-down fix. So that round can't tell whether `answer` is
+  explained well. It does fail when a second attempt isn't tied to the original. → Before you rely on a round, break the thing it should catch and see it fail.
 - **A test of an agent failed though Puddle was fine:** the agent wasn't allowed ordinary commands, such as a search with a `$` in it, and nobody was there to be asked. It gave up in 1 of 3 runs. → Read the transcript
   before blaming the feature. The runner allows every command now and holds them in a sandbox instead.
 - **A wait for "no test is running" never ended,** because `pgrep -f` also found shells that only had the words in their text, the waiting one's leftover included. → Look at the program at the start of the line in `ps -axo args=`.

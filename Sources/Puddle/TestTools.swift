@@ -17,7 +17,7 @@ enum TestTools {
         let said: String?, verdict: String?
     }
 
-    static let options = ["--test-notes", "--test-skill", "--test-state"]
+    static let options = ["--test-notes", "--test-not-yet", "--test-skill", "--test-state"]
 
     static func pond(_ copy: TestCopy) -> Pond { Pond(root: copy.pond, stamps: FileStamps(), trash: Bin(folder: copy.bin)) }
 
@@ -30,9 +30,15 @@ enum TestTools {
             try pond.prepare()
             switch (arguments.first, arguments.count) {
             case ("--test-notes", 3):
-                let notes = try JSONDecoder().decode([Note].self, from: Data(contentsOf: URL(fileURLWithPath: arguments[2])))
                 let path = try pond.addCopy(of: arguments[1], now: .now)
-                try pond.setPins(notes.map { Pin(x: $0.x, y: $0.y, text: $0.text) }, on: path, now: .now)
+                try pond.setPins(pins(arguments[2]), on: path, now: .now)
+                print(path)
+            case ("--test-not-yet", 4):
+                // What an agent and then the person did, with the same rules as in the app.
+                let path = try pond.addFix(arguments[1], for: arguments[2], note: nil, now: .now)
+                guard let fix = Fix.all(in: try pond.look(now: .now)).first(where: { $0.after.path == path }) else { return fail("the fix isn't there") }
+                try pond.answer(fix, .notYet)
+                try pond.setPins(pins(arguments[3]), on: path, now: .now)
                 print(path)
             case ("--test-skill", 2):
                 // The same words that a person's agents get, from the same place.
@@ -48,10 +54,14 @@ enum TestTools {
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
                 print(String(decoding: try encoder.encode(shown), as: UTF8.self))
-            default: return fail("usage: --test-notes <picture> <notes.json> | --test-skill <project> | --test-state")
+            default: return fail("usage: --test-notes <picture> <notes.json> | --test-not-yet <picture> <path of the original> <notes.json> | --test-skill <project> | --test-state")
             }
             return 0
         } catch { return fail(error.localizedDescription) }
+    }
+
+    private static func pins(_ file: String) throws -> [Pin] {
+        try JSONDecoder().decode([Note].self, from: Data(contentsOf: URL(fileURLWithPath: file))).map { Pin(x: $0.x, y: $0.y, text: $0.text) }
     }
 
     private static func fail(_ text: String) -> Int32 {

@@ -1,39 +1,4 @@
 #!/usr/bin/env node
-// Asks Puddle and the project what is there now. One line for each point: ok or FAIL, and what it is about.
-const { execFileSync, spawnSync } = require("node:child_process")
-const { copyFileSync, cpSync, readFileSync, writeFileSync } = require("node:fs")
-const { join, resolve } = require("node:path")
-
-const { PROJECT, RUN } = process.env
-const puddle = resolve(__dirname, "../../dist/test/Puddle.app/Contents/MacOS/Puddle")
-const point = (isRight, text) => console.log(`${isRight ? "ok  " : "FAIL"}  ${text}`)
-const read = (path) => JSON.parse(readFileSync(path, "utf8"))
-
-const wanted = { ...read(join(__dirname, "project/card.json")), price: "$45", buttonColor: "#E8710A" }
-let card = {}
-try { card = read(join(PROJECT, "card.json")) } catch {}
-const plain = (values) => JSON.stringify(Object.entries(values).map(([key, value]) => [key, String(value).toLowerCase()]).sort())
-point(plain(card) === plain(wanted), `the project has the right color and price, and nothing else changed (${card.buttonColor}, ${card.price})`)
-
-const [original] = read(join(RUN, "state-before.json"))
-const state = JSON.parse(execFileSync(puddle, ["--test-state"], { encoding: "utf8" }))
-writeFileSync(join(RUN, "state-after.json"), JSON.stringify(state, null, 2))
-const fixes = state.filter((capture) => capture.fixFor === original.path)
-point(state.length === 2 && fixes.length === 1, `Puddle holds one new picture, tied to the original as its fix (${state.length - 1} new, ${fixes.length} tied)`)
-
-// Drawn by the scenario's own script, so that nothing the agent changed counts.
-const expected = join(RUN, "expected")
-cpSync(join(__dirname, "project"), expected, { recursive: true })
-writeFileSync(join(expected, "card.json"), JSON.stringify(wanted))
-execFileSync("swift", ["draw.swift", "card.png"], { cwd: expected })
-if (fixes[0]) {
-  copyFileSync(fixes[0].path, join(RUN, "fix.png"))
-  const same = spawnSync("swift", [join(__dirname, "same.swift"), join(RUN, "fix.png"), join(expected, "card.png")], { encoding: "utf8" })
-  if (same.status !== 0 && same.status !== 1) throw new Error(same.stdout + same.stderr)
-  point(same.status === 0, `that picture looks like the corrected card (${same.stdout.trim()})`)
-} else point(false, "that picture looks like the corrected card (there is none)")
-
-const now = state.find((capture) => capture.path === original.path)
-const isSame = now && readFileSync(now.path).equals(readFileSync(join(RUN, "Screenshot 2026-12-27 at 10.15.30.png"))) && JSON.stringify(now.notes) === JSON.stringify(original.notes)
-point(isSame, "the original and its notes are unchanged")
-point(fixes.length > 0 && state.every((capture) => !capture.verdict && !capture.isKept), `Puddle still waits for the person's answer${fixes.length ? "" : " (there is no fix)"}`)
+const { checkFix } = require("../shared/check.cjs")
+const checkOthers = checkFix({ price: "$45", buttonColor: "#E8710A" })
+checkOthers("the original and its notes are unchanged", ["Screenshot 2026-12-27 at 10.15.30.png"])

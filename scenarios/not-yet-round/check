@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+const { checkFix } = require("../shared/check.cjs")
+const checkOthers = checkFix({ price: "$45", buttonColor: "#B8500A" })
+checkOthers("the original, the first fix, their notes and the \"Not Yet\" are unchanged", ["Screenshot 2026-12-27 at 10.15.30.png", "attempt.png"])

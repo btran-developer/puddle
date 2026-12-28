@@ -1,0 +1,15 @@
+{
+  "skill": "puddle",
+  "allow": [
+    "Read(/{repo}/dist/test/data/**)"
+  ],
+  "write": [
+    "{repo}/dist/test/data/desk"
+  ],
+  "hide": [
+    "~/Pictures/Puddle"
+  ],
+  "maxTurns": 30,
+  "maxDollars": 1,
+  "maxMinutes": 10
+}

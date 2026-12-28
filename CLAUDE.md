@@ -20,8 +20,9 @@ Native Swift 6, macOS 26 or later, SwiftPM, no dependencies.
   and never say more than the words beside them.
 - **Voice:** the frog greets and warns, in `Voice.swift`. Buttons, settings and errors use plain words.
 - **Before you finish:** `scripts/check.sh`, and `scripts/build.sh` on a Mac, which also runs `--check` in the app.
-- **After changing what agents can do, or the words that tell them,** and before a release: `scripts/build.sh --test`, then `node ../agent-test-runner/run.ts scenarios/notes-round` on the Mac. A real Claude Code does the round with a test copy,
-  about 4 minutes and $0.30 of the plan at list price. Never beside a test of FXer or Beaky. Put the result in the pull request, such as "notes round: 3 of 3".
+- **After changing what agents can do, or the words that tell them,** and before a release: `scripts/build.sh --test`, then on the Mac `node ../agent-test-runner/run.ts scenarios/notes-round`, and the same with `scenarios/not-yet-round`,
+  where the person turned the first fix down. A real Claude Code does each with a test copy, about 4 minutes and $0.30 of the plan at list price. Never beside a test of FXer or Beaky. Put the results in the pull request, such as
+  "notes round: 3 of 3, not-yet round: 3 of 3". `scenarios/shared` holds what both use.
 - `Puddle --picture out.png [--dark] [--new] [--empty] [--packs] [--pack] [--search WORDS]` draws the window with made-up captures, and `Puddle --report out.pdf` a made-up pack. It doesn't touch your own.
 
 ## Commits and pull requests
