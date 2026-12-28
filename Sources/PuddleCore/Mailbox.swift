@@ -55,7 +55,10 @@ public struct Mailbox: Sendable {
     private func path(_ id: UUID, _ kind: String) -> String { "\(folder)/\(id.uuidString).\(kind)" }
 
     private func write(_ value: some Encodable, to path: String) throws(Trouble) {
-        guard let data = try? JSONEncoder().encode(value), (try? data.write(to: URL(fileURLWithPath: path), options: .atomic)) != nil else { throw .noFolder }
+        // In one step, so that nobody reads half of it. Not with `.atomic`, which needs the temporary folder, too, and an agent in a sandbox may write only here.
+        let part = path + ".part"
+        guard let data = try? JSONEncoder().encode(value), (try? data.write(to: URL(fileURLWithPath: part))) != nil else { throw .noFolder }
+        guard rename(part, path) == 0 else { unlink(part); throw .noFolder }
     }
 
     // MARK: The command's side
