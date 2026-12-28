@@ -63,8 +63,8 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   when that hears nothing either, the test is wrong and not the app.
 - **A sample window can't be made taller for its picture.** It keeps the height of its content, so two samples with different content never lined up for `--compare`. → Take two that differ only in color, such as light and dark.
 - **Top alignment in a row did nothing,** because each picture filled the whole height and stood in the middle of it. → Give the alignment to the `.frame(maxHeight: .infinity)`, not only to the `HStack`.
-- **The `puddle` command can't be pointed at a test copy,** and a real Puddle that is open would answer it. → Compile the command and the app from copies whose `Mailbox.standard` is a folder in `dist` with mode 700,
-  and put the project into `allowedProjects` of the test's own settings, so that no question comes up.
+- **The `puddle` command couldn't be pointed at a test copy,** and a real Puddle that is open would have answered it. → `scripts/build.sh --test`. Start it with `-allowedProjects '("/the/project")'`, so that no question
+  comes up and nothing is written to its settings.
 - **Each control in a hidden window wants its events in another way.** Taps want the mouse up sent with `NSApp.sendEvent`, and typing wants `window.sendEvent`. A `Slider` follows the mouse by itself, so its mouse up has to
   wait in the queue (`NSApp.postEvent`) before the mouse down is sent. Dragging its knob didn't work at all, only pressing on it. → Look for the fault in the test first.
 - **A second attempt was compared with the first one,** because `puddle notes` gives an agent the path of the picture that was pinned last, which is its own attempt after "Not Yet". "Looks Right" would have kept
@@ -76,3 +76,8 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A tooltip can be tried without the mouse.** In a test app, replace `_currentLocalMousePoint` and `+[NSToolTipManager isCurrentMouseLocationAboveWindow:]`, send `mouseEntered:` with the manager's own tracking number, and
   replace the ordering methods of `NSToolTipPanel`, so that it is counted and never seen.
 - **A tooltip answers only on the icon itself,** which is 7 by 10 points for the back arrow. → Give a small icon a larger frame and `.contentShape(.rect)` if people miss it.
+- **An agent in a sandbox couldn't reach Puddle, even when it was allowed to write in the folder that the message names.** Writing with `.atomic` needs the temporary folder, too. → `Mailbox.write` makes its own part file in
+  the same folder and renames it. Found by the first run of a real agent with a sandbox, not by any test. Whether a sandboxed agent may write in the real folder is up to its own settings.
+- **A test of an agent failed though Puddle was fine:** the agent wasn't allowed ordinary commands, such as a search with a `$` in it, and nobody was there to be asked. It gave up in 1 of 3 runs. → Read the transcript
+  before blaming the feature. The runner allows every command now and holds them in a sandbox instead.
+- **A wait for "no test is running" never ended,** because `pgrep -f` also found shells that only had the words in their text, the waiting one's leftover included. → Look at the program at the start of the line in `ps -axo args=`.

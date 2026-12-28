@@ -94,15 +94,17 @@ actor Keeper {
 
     private let pond: Pond
     private let home: String
+    private let fixedSource: String?
     private var collector = Collector()
 
-    init(pond: Pond, home: String = NSHomeDirectory()) {
+    init(pond: Pond, home: String = NSHomeDirectory(), source: String? = nil) {
         self.pond = pond
+        fixedSource = source
         self.home = home
     }
 
     private func source() -> String {
-        SaveFolder.path(setting: UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location"), home: home)
+        fixedSource ?? SaveFolder.path(setting: UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location"), home: home)
     }
 
     /// - Parameter turnedOn: Nothing while Puddle doesn't catch. Then it doesn't look at the folder at all, so macOS doesn't ask about it.

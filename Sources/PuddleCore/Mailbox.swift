@@ -36,6 +36,7 @@ public struct Mailbox: Sendable {
 
     /// Not `NSTemporaryDirectory`, because an agent can have `TMPDIR` changed, and both sides must look in one place.
     public static var standard: String {
+        if let copy = TestCopy.current { return copy.desk }
         #if os(macOS)
         var bytes = [UInt8](repeating: 0, count: Int(PATH_MAX))
         let count = bytes.withUnsafeMutableBytes { confstr(_CS_DARWIN_USER_TEMP_DIR, $0.baseAddress?.assumingMemoryBound(to: CChar.self), $0.count) }
