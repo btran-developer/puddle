@@ -16,6 +16,8 @@ A Mac menu bar app that picks up your screenshots and recordings, and clears the
 - No account, no cloud, no internet.
 
 Build it with `scripts/build.sh`, then open `dist/current/Puddle.app`. It needs macOS 26 and Swift 6.2, and Xcode isn't needed.
+`scripts/build.sh --test` makes a copy for tests in `dist/test`. It has its own folder, settings and Trash, and shares nothing with your own Puddle. `scenarios` holds what a real agent is asked to do with it, for
+[agent-test-runner](https://github.com/btran-developer/agent-test-runner).
 `scripts/check.sh` checks the rules and runs the tests, on a Mac or on Linux.
 
 ## License

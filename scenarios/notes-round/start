@@ -1,0 +1,8 @@
+#!/bin/bash
+# Opens the test copy with one picture of the card and two notes on it.
+here="$(cd "$(dirname "$0")" && pwd)"
+source "$here/../shared/start.sh"
+picture="$RUN/Screenshot 2026-12-27 at 10.15.30.png"
+(cd "$PROJECT" && swift draw.swift "$picture")
+"$puddle" --test-notes "$picture" "$here/notes.json"
+open_puddle

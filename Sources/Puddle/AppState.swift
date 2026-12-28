@@ -20,7 +20,7 @@ final class AppState {
 
     let pond: Pond
     @ObservationIgnored let keeper: Keeper
-    @ObservationIgnored let scratch = Scratch()
+    @ObservationIgnored let scratch: Scratch
     @ObservationIgnored private let pinWindows = PinWindows()
     @ObservationIgnored private let compareWindows = CompareWindows()
     @ObservationIgnored private let reader: Reader
@@ -32,11 +32,13 @@ final class AppState {
     @ObservationIgnored private var soon: Task<Void, Never>?
     @ObservationIgnored private var secondLook: Task<Void, Never>?
 
-    init(pond: Pond, settings: UserDefaults, notices: Notices?, words: URL? = nil) {
+    /// - Parameter source: where captures are looked for. Nothing for the folder that macOS saves them in.
+    init(pond: Pond, settings: UserDefaults, notices: Notices?, words: URL? = nil, scratch: Scratch = Scratch(), source: String? = nil) {
         self.pond = pond
         self.settings = settings
         self.notices = notices
-        keeper = Keeper(pond: pond)
+        self.scratch = scratch
+        keeper = Keeper(pond: pond, source: source)
         reader = Reader(file: words)
         turnedOn = settings.object(forKey: "turnedOn") as? Date
         isPaused = settings.bool(forKey: "paused")
@@ -44,6 +46,11 @@ final class AppState {
     }
 
     static func real() -> AppState {
+        if let copy = TestCopy.current {
+            try? copy.prepare()
+            return AppState(
+                pond: TestTools.pond(copy), settings: .standard, notices: nil, words: URL(fileURLWithPath: copy.words), scratch: Scratch(folder: copy.scratch), source: copy.desktop)
+        }
         let words = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Puddle/words.json")
         let root = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("Puddle").path
         return AppState(pond: Pond(root: root, stamps: FileStamps(), trash: MacTrash()), settings: .standard, notices: Notices(), words: words)

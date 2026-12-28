@@ -18,7 +18,8 @@ final class AgentDesk {
     @ObservationIgnored private var waiting: [Mailbox.Request] = []
     @ObservationIgnored private var refused: [String: Date] = [:]
     @ObservationIgnored private let skill = AgentSkill(
-        home: NSHomeDirectory(), command: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/puddle").path)
+        home: TestCopy.current?.home ?? NSHomeDirectory(), command: AgentDesk.command)
+    static var command: String { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/puddle").path }
 
     init(state: AppState, settings: UserDefaults) {
         self.state = state
