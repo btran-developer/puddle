@@ -17,3 +17,7 @@ A Mac menu bar app that picks up your screenshots and recordings, and clears the
 
 Build it with `scripts/build.sh`, then open `dist/current/Puddle.app`. It needs macOS 26 and Swift 6.2, and Xcode isn't needed.
 `scripts/check.sh` checks the rules and runs the tests, on a Mac or on Linux.
+
+## License
+
+[MIT](LICENSE)
