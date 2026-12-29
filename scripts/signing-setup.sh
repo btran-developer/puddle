@@ -127,10 +127,19 @@ else
 fi
 
 if [[ -d "$DIR" ]]; then
-  echo
-  echo "Left for you:"
-  echo "1. See that puddle.keychain-db and password, both from this folder, are in your password manager or another safe place:"
-  echo "   $DIR"
-  echo "   The certificate can't be taken out of the login keychain, so they are the only way to another Mac."
-  echo "2. Then move that folder to the Trash, and empty it. As long as it is there, any program can copy the key."
+  cat <<LEFT
+
+The certificate works. What is left is a backup, for the day this Mac is lost:
+1. If Puddle has no key for updates yet: scripts/ship.sh --make-key. You can ignore what it says about files and Info.plist.
+2. Put that key beside the certificate:
+   .build/artifacts/sparkle/Sparkle/bin/generate_keys --account puddle -x "$DIR/update-key"
+3. Attach the three files of this folder to one entry in your password manager, called "Puddle signing keys":
+   $DIR
+     update-key           signs updates. It needs no password
+     puddle.keychain-db   the certificate that signs the app
+     password             opens puddle.keychain-db. It isn't the password of your Mac
+   In one that can't hold files, such as Apple's Passwords: paste the text of update-key and of password into two entries, and copy puddle.keychain-db to iCloud Drive.
+4. Look that all three are there. Then move the folder to the Trash, and empty it: as long as it is there, any program can copy the keys.
+   This Mac goes on with its own copies in the login keychain.
+LEFT
 fi
