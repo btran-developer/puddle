@@ -1,4 +1,5 @@
 .build/
 .build-tests/
+.build-ship/
 dist/
 .DS_Store

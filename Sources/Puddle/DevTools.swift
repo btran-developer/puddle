@@ -265,7 +265,8 @@ enum Picture {
         }
     }
 
-    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, packs: Packs, query: String) -> Bool {
+    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, update: Bool = false, packs: Packs, query: String) -> Bool {
+        if update { Updates.shared.pretend("0.2.0") }
         NSApplication.shared.setActivationPolicy(.prohibited)
         guard let box = try? Sandbox(), let settings = UserDefaults(suiteName: "dev.btran.puddle.picture") else { return false }
         defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.picture") }

@@ -1,6 +1,8 @@
 # Puddle
 
-A Mac menu bar app that picks up your screenshots and recordings, and clears the ones you don't keep.
+A Mac menu bar app that picks up your screenshots and recordings, and clears the ones you don't keep. [Install it](#install).
+
+![Puddle's window, with four captures](docs/pictures/list.png)
 
 - New captures move from the Desktop, or wherever macOS saves them, to `Pictures/Puddle/Captures`.
 - Unkept ones go to the Trash after 7 days, with a day's warning. Nothing is ever deleted straight away.
@@ -13,11 +15,31 @@ A Mac menu bar app that picks up your screenshots and recordings, and clears the
 - Search finds a screenshot by its name or by the words inside it, which are read on your Mac. Recordings are found by name only.
 - Agents can ask for a capture with a small command, `puddle latest`, `puddle find`, `puddle add`, `puddle pack`, `puddle notes` and `puddle answer`. Puddle asks you once for each project.
   Turn it on in the menu under Agents. It guides agents that behave, and is no lock: one that may read your files could open the folder itself.
-- No account, no cloud, no internet.
+- No account and no cloud. Your captures never leave your Mac. Puddle uses the internet for one thing: once a week it looks on its download page for a new version, and tells nothing about you.
+  Switch that off in the menu with Keep Puddle Up to Date.
 
-Build it with `scripts/build.sh`, then open `dist/current/Puddle.app`. It needs macOS 26 and Swift 6.2, and Xcode isn't needed.
+## Install
+
+Needs macOS 26 or later and a Mac with Apple silicon (M1 or newer). Puddle is free.
+
+**With Homebrew**, in Terminal:
+
+```bash
+brew install --cask btran-developer/tap/puddle
+```
+
+It also takes off the mark that makes macOS stop apps Apple hasn't checked.
+
+**Without Homebrew:** download `Puddle.dmg` from [Releases](https://github.com/btran-developer/puddle/releases/latest), open it, and drag Puddle onto Applications.
+macOS stops it the first time, because it isn't registered with Apple. The note beside it says how to open it.
+
+After that Puddle keeps itself up to date. A new version goes in when Puddle quits, or at once with Restart Puddle.
+
+## Build it
+
+Run `scripts/build.sh`, then open `dist/current/Puddle.app`. It needs macOS 26 and Swift 6.2, and Xcode isn't needed. A copy that you build looks for no updates.
 `scripts/build.sh --test` makes a copy for tests in `dist/test`. It has its own folder, settings and Trash, and shares nothing with your own Puddle. `scenarios` holds what a real agent is asked to do with it, for
-[agent-test-runner](https://github.com/btran-developer/agent-test-runner).
+agent-test-runner, a tool that isn't public yet.
 `scripts/check.sh` checks the rules and runs the tests, on a Mac or on Linux.
 
 ## License

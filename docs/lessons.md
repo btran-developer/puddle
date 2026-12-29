@@ -83,3 +83,9 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A test of an agent failed though Puddle was fine:** the agent wasn't allowed ordinary commands, such as a search with a `$` in it, and nobody was there to be asked. It gave up in 1 of 3 runs. → Read the transcript
   before blaming the feature. The runner allows every command now and holds them in a sandbox instead.
 - **A wait for "no test is running" never ended,** because `pgrep -f` also found shells that only had the words in their text, the waiting one's leftover included. → Look at the program at the start of the line in `ps -axo args=`.
+- **An update could wait for weeks.** Sparkle puts a new version in when the app quits, and an app in the menu bar hardly ever does. → The window offers Restart Puddle once one is there. (`Updates.ready`)
+- **Release notes from commit titles left nearly everything out:** the first version would have said only "let an agent in a sandbox reach Puddle", because most commits are older than the rule for their titles.
+  → Write them by hand into the draft, in words a person would use. (`docs/release.md`)
+- **Making a repository public shows more than its files.** The commits had a personal address and links to private threads, though no file did, and GitHub keeps the old commits of every pull request even after the history is rewritten.
+  → Search commits, messages and pull requests, too. Publish a clean copy in a new repository, and keep the old one private. This repository's own `user.email` is GitHub's no-reply address.
+- **An update can't be tried with an ordinary copy,** because that would look after the real captures. → `rehearse.sh` uses test copies, which take updates only from `localhost`.
