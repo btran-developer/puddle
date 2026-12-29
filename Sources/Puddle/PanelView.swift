@@ -5,6 +5,7 @@ import SwiftUI
 struct PanelView: View {
     let state: AppState
     let agents: AgentDesk?
+    var updates = Updates.shared
     enum Tab { case puddle, kept, packs }
     @State private var tab: Tab
     @State private var openedPack: String?
@@ -24,6 +25,7 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             if let message = state.message { Notice(text: message, button: "OK") { state.say(nil) } }
+            if let version = updates.ready { Notice(text: "Puddle \(version) is here.", button: "Restart Puddle") { updates.restart() } }
             if state.turnedOn == nil { welcome } else { list }
             if let last = agents?.last {
                 Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.horizontal, 14).padding(.bottom, 8).help(last)
@@ -120,10 +122,15 @@ struct PanelView: View {
                 }
                 Toggle("Open at Login", isOn: Binding { state.startsAtLogin } set: { state.setStartsAtLogin($0) })
                 if let agents { AgentsMenu(desk: agents) }
+                if updates.isPossible {
+                    Divider()
+                    Toggle("Keep Puddle Up to Date", isOn: Binding { updates.isOn } set: { updates.isOn = $0 })
+                    Button("Check for Updates…") { updates.check() }
+                }
                 Divider()
                 Button("Quit Puddle") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: { Image(systemName: "ellipsis.circle") }
-                .menuIndicator(.hidden).fixedSize().help("Pause, open at login, agents and quit").accessibilityLabel("More")
+                .menuIndicator(.hidden).fixedSize().help("Pause, open at login, agents, updates and quit").accessibilityLabel("More")
         }
         .buttonStyle(.borderless).menuStyle(.borderlessButton).padding(.horizontal, 12).padding(.vertical, 8)
     }

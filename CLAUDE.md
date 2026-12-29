@@ -1,6 +1,6 @@
 # Working on Puddle
 
-Native Swift 6, macOS 26 or later, SwiftPM, no dependencies.
+Native Swift 6, macOS 26 or later, SwiftPM. One third-party dependency: Sparkle, for updates, reached only from `Updates.swift`. Puddle uses the internet for nothing else.
 
 **Read `docs/lessons.md` before you change anything.** When something goes wrong, surprises you or takes a second try, add it there in the same change.
 
@@ -23,7 +23,9 @@ Native Swift 6, macOS 26 or later, SwiftPM, no dependencies.
 - **After changing what agents can do, or the words that tell them,** and before a release: `scripts/build.sh --test`, then on the Mac `node ../agent-test-runner/run.ts scenarios/notes-round`, and the same with `scenarios/not-yet-round`,
   where the person turned the first fix down. A real Claude Code does each with a test copy, about 4 minutes and $0.30 of the plan at list price. Never beside a test of FXer or Beaky. Put the results in the pull request, such as
   "notes round: 3 of 3, not-yet round: 3 of 3". `scenarios/shared` holds what both use.
-- `Puddle --picture out.png [--dark] [--new] [--empty] [--packs] [--pack] [--search WORDS]` draws the window with made-up captures, and `Puddle --report out.pdf` a made-up pack. It doesn't touch your own.
+- **Releasing:** `scripts/ship.sh`, by `docs/release.md`. Never run `--publish`, or make a key or certificate, without the owner's own yes. `ship.sh`, `ship-test.sh` and `first-open.txt` are FXer's: mend them there, and copy them.
+  After changing `Updates.swift`, the signing or Sparkle: `scripts/rehearse.sh`.
+- `Puddle --picture out.png [--update] [--dark] [--new] [--empty] [--packs] [--pack] [--search WORDS]` draws the window with made-up captures, and `Puddle --report out.pdf` a made-up pack. It doesn't touch your own.
 
 ## Commits and pull requests
 

@@ -26,13 +26,27 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 cp "$BIN/Puddle" "$APP/Contents/MacOS/Puddle"
 cp "$BIN/PuddleCommand" "$APP/Contents/Helpers/puddle"
-cp scripts/Info.plist "$APP/Contents/Info.plist"
+# Their notes for debugging name the folders they were built in, and with them whoever built them.
+strip -S "$APP/Contents/MacOS/Puddle" "$APP/Contents/Helpers/puddle"
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+mkdir "$APP/Contents/Frameworks"
+ditto .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework "$SPARKLE"
+# Only sandboxed apps need these.
+rm -rf "$SPARKLE/XPCServices" "$SPARKLE/Versions/B/XPCServices"
+cp .build/checkouts/Sparkle/LICENSE "$APP/Contents/Resources/Sparkle-License.txt"
+PLIST="$APP/Contents/Info.plist"
+cp scripts/Info.plist "$PLIST"
+# Updates go by this number, so it has to grow with every version.
+plutil -replace CFBundleVersion -string "$(plutil -extract CFBundleShortVersionString raw "$PLIST")" "$PLIST"
 # Everything that keeps a test copy apart follows from this one line. See TestCopy.swift.
-if [[ -n "$TEST" ]]; then plutil -replace CFBundleIdentifier -string dev.btran.puddle.test "$APP/Contents/Info.plist"; fi
+if [[ -n "$TEST" ]]; then plutil -replace CFBundleIdentifier -string dev.btran.puddle.test "$PLIST"
+# Only a version made to be shared knows where to look for the next one, so that your own build is never replaced. scripts/ship.sh sets both.
+elif [[ -n "${PUDDLE_FEED:-}" ]]; then
+  plutil -insert SUFeedURL -string "$PUDDLE_FEED" "$PLIST"
+  plutil -insert SUPublicEDKey -string "$PUDDLE_PUBLIC_KEY" "$PLIST"
+fi
 cp assets/Puddle.icns "$APP/Contents/Resources/"
-# No certificate yet, so macOS asks again for the Desktop after each build.
-codesign --force --sign - --identifier dev.btran.puddle.command "$APP/Contents/Helpers/puddle"
-codesign --force --sign - "$APP"
-codesign --verify --strict "$APP"
+scripts/sign.sh "$APP"
+codesign --verify --deep --strict "$APP"
 "$APP/Contents/MacOS/Puddle" --check
 echo "built $APP"

@@ -14,4 +14,11 @@
 <key>NSDesktopFolderUsageDescription</key><string>Puddle picks up the screenshots and recordings that macOS saves here. It leaves everything else alone.</string>
 <key>NSDocumentsFolderUsageDescription</key><string>Puddle picks up the screenshots and recordings that macOS saves here. It leaves everything else alone.</string>
 <key>NSDownloadsFolderUsageDescription</key><string>Puddle picks up the screenshots and recordings that macOS saves here. It leaves everything else alone.</string>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUAutomaticallyUpdate</key><true/>
+<key>SUScheduledCheckInterval</key><integer>604800</integer>
+<key>SUShowReleaseNotes</key><false/>
+<key>SURequireSignedFeed</key><true/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SUAllowsPackageUpdates</key><false/>
 </dict></plist>
