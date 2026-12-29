@@ -89,3 +89,6 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **Making a repository public shows more than its files.** The commits had a personal address and links to private threads, though no file did, and GitHub keeps the old commits of every pull request even after the history is rewritten.
   → Search commits, messages and pull requests, too. Publish a clean copy in a new repository, and keep the old one private. This repository's own `user.email` is GitHub's no-reply address.
 - **An update can't be tried with an ordinary copy,** because that would look after the real captures. → `rehearse.sh` uses test copies, which take updates only from `localhost`.
+- **The commands that make the keys left their owner confused.** Each named other files, one of them only as "FILE", and Sparkle's own tool adds advice for programmers. → When a person has to act, print numbered steps with every name and path filled in. (`signing-setup.sh`)
+- **macOS asks again for the update key, for each of Sparkle's tools.** `generate_keys` made it and reads it freely, but `sign_update` waited without a word until its time limit. That a question on the screen was the reason is a guess.
+  → Make the first release with its owner at the Mac: `generate_appcast` will probably ask, too, and **Always Allow** settles it. (`docs/release.md`)

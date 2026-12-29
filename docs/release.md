@@ -12,6 +12,8 @@ Without anybody at the keyboard it stops at the draft. `scripts/ship.sh --publis
 
 ## Before the yes
 
+The first time, have the Mac's owner there: macOS will probably ask whether `generate_appcast` may use the key for updates. The password is that of the Mac, and **Always Allow** settles it.
+
 1. The two rounds with a real agent, by `CLAUDE.md`. `ship.sh` doesn't run them.
 2. The notes. Those from commit titles are only a start, so put your own into the draft: `gh release edit vVERSION --repo btran-developer/puddle --notes-file docs/notes/VERSION.md`. Commit that file before `ship.sh`, because a later commit stops the draft.
 3. Open the draft's download once like anybody would, and take a screenshot.
@@ -21,10 +23,18 @@ Without anybody at the keyboard it stops at the draft. `scripts/ship.sh --publis
 1. The repository in `DOWNLOADS` of `scripts/ship.conf` must be public. The script refuses before it does anything else.
 2. `scripts/signing-setup.sh --new` makes the certificate. macOS asks whether `codesign` may use the key: the password is that of the Mac, and **Always Allow** settles it for later builds.
 3. `scripts/ship.sh --make-key`, and its public half goes into `scripts/ship.conf`.
-4. In a password manager, because neither can be replaced for people who have Puddle:
-   - the private key for updates. Without it no copy can be updated again.
-   - `puddle.keychain-db` and `password` from `~/Library/Application Support/Puddle Signing`. With another certificate, everyone has to allow their folders again. Then that folder goes to the Trash.
+4. The backup, by the steps that `scripts/signing-setup.sh` prints: `update-key`, `puddle.keychain-db` and `password` in a password manager. One that can't hold files takes the text of the first and the last, and `puddle.keychain-db` goes to iCloud Drive. Then the folder goes to the Trash. Neither can be replaced for people who have Puddle:
+   - without `update-key`, no copy can be updated again.
+   - with another certificate, everyone has to allow their folders again. This one ends in December 2036.
 5. `scripts/rehearse.sh` once more, because only with a certificate it can show that macOS takes the new version for the same app.
+
+## On another Mac
+
+Get the three files out of the password manager, into a folder of their own. One that was saved as text becomes a file again: one line, with nothing else in it.
+
+1. `scripts/signing-setup.sh FOLDER/puddle.keychain-db`, which asks for what is in `password`.
+2. `swift package resolve`, then `.build/artifacts/sparkle/Sparkle/bin/generate_keys --account puddle -f FOLDER/update-key`.
+3. The folder goes to the Trash.
 
 ## How people get it
 
