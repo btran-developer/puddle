@@ -94,6 +94,7 @@ ok "what people read is in words, without the type" 'says "**Mended**" && says "
 ship --publish; ok "published: main, the tag, the download and Homebrew" '[[ $status -eq 0 && "$(there main)" == "$(git rev-parse HEAD)" && "$(there v0.1.1)" == "$(git rev-parse HEAD)" && -d "$HUB/public" ]] && git -C "$HUB/tap.git" show main:Casks/made.rb | grep "version \"0.1.1\"" > /dev/null'
 ok "its commit has the address of this repository, not the Mac's usual one" '[[ "$(git -C "$HUB/tap.git" log -1 --format="%ae %ce" main)" == "public@example.com public@example.com" ]]'
 ok "the entry has the sum of the download" 'git -C "$HUB/tap.git" show main:Casks/made.rb | grep "$(cut -d" " -f1 "$HUB/public/Made.dmg.sha256")" > /dev/null'
+ok "the entry takes off macOS's mark in the way that Homebrew keeps" 'git -C "$HUB/tap.git" show main:Casks/made.rb > "$T/entry" && grep -qF "postflight_steps do" "$T/entry" && ! grep -q "postflight do" "$T/entry" && grep -qF "\"{{appdir}}/Made.app\"" "$T/entry"'
 ship --publish; ok "not twice" '[[ $status -ne 0 ]]'
 commit "fix: one"; commit "feat(view): show more"; commit "docs: a page"; commit "fix(release): sweep up"
 # More than fits into a pipe, after the word that decides: whoever stops reading there makes git fail.
