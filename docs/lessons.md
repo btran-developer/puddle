@@ -92,3 +92,6 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **The commands that make the keys left their owner confused.** Each named other files, one of them only as "FILE", and Sparkle's own tool adds advice for programmers. → When a person has to act, print numbered steps with every name and path filled in. (`signing-setup.sh`)
 - **macOS asks again for the update key, for each of Sparkle's tools.** `generate_keys` made it and reads it freely, but `sign_update` waited without a word until its time limit. That a question on the screen was the reason is a guess.
   → Make the first release with its owner at the Mac: `generate_appcast` will probably ask, too, and **Always Allow** settles it. (`docs/release.md`)
+- **The one command for Homebrew in the README didn't work for anybody new.** Homebrew 7 asks to add the tap and to trust the entry first, and that showed only when it was tried after the release. It also warns that `postflight` in the entry will go.
+  → Try what the README says as somebody new, before a release: with `XDG_CONFIG_HOME` in a scratch folder, `brew trust` leaves your own list alone, and `--dry-run` installs nothing.
+- **Check for Updates shows an error in a draft,** because the feed is there only after publishing. → Say so when somebody is asked to try a draft.

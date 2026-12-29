@@ -39,7 +39,7 @@ Get the three files out of the password manager, into a folder of their own. One
 ## How people get it
 
 - **By download:** they open `Puddle.dmg`, and macOS makes them allow it once. `scripts/first-open.txt` is beside the app and says how.
-- **By Homebrew:** `brew install --cask btran-developer/tap/puddle`. It takes off the mark that makes macOS stop the app, and says so. Homebrew drops the block that does this on 11 December 2027.
+- **By Homebrew:** three commands, in the README. Homebrew 7 loads nothing from a tap like this one until somebody adds and trusts it. The install takes off the mark that makes macOS stop the app, and says so. Homebrew drops the block that does this on 11 December 2027.
 - **Later versions:** Sparkle looks once a week. A new one goes in when Puddle quits, or at once with Restart Puddle in its window. Only a copy made by `ship.sh` knows where to look.
 
 It runs on Macs with Apple silicon only.
