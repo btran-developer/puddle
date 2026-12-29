@@ -9,7 +9,7 @@ concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # Linux only, because a Mac costs ten times the minutes. scripts/build.sh checks the app on a Mac.
+  # Both are GitHub's standard runners, which are free while this repository is public. Larger ones never are.
   rules-and-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -17,3 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: scripts/check.sh
+  # Linux never compiles the app itself. The build ends with the app's own --check.
+  app-on-a-mac:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/check.sh
+      - run: scripts/build.sh
