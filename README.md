@@ -25,10 +25,12 @@ Needs macOS 26 or later and a Mac with Apple silicon (M1 or newer). Puddle is fr
 **With Homebrew**, in Terminal:
 
 ```bash
+brew tap btran-developer/tap
+brew trust --cask btran-developer/tap/puddle
 brew install --cask btran-developer/tap/puddle
 ```
 
-It also takes off the mark that makes macOS stop apps Apple hasn't checked.
+Homebrew wants the second line for every app that isn't in its own list. The install also takes off the mark that makes macOS stop apps Apple hasn't checked.
 
 **Without Homebrew:** download `Puddle.dmg` from [Releases](https://github.com/btran-developer/puddle/releases/latest), open it, and drag Puddle onto Applications.
 macOS stops it the first time, because it isn't registered with Apple. The note beside it says how to open it.
