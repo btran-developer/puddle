@@ -45,7 +45,6 @@ extension AppState {
         change([pack.path]) { try $0.discardPack($1) }
     }
 
-    func setNote(_ text: String, at path: String, was: String?) { change([path]) { try $0.setNote(text, at: $1, was: was) } }
     func addNote(_ text: String, to pack: Pack) { change([pack.path]) { try $0.addNote(text, toPack: $1) } }
 
     /// For agents: only into the pack that is being collected.

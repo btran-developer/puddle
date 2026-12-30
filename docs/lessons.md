@@ -53,6 +53,10 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   → Look for the empty field by `isEmpty`: every text has the prefix "", so a test typed into the wrong note and blamed the app.
 - **A test with a whole `AppState` that is turned on would move real captures,** because it looks where macOS saves them. → Compile it from copies whose save folder, mailbox and scratch folder are inside `dist`, with
   settings of their own.
+- **One folder that couldn't be read cost all the words that were read in captures.** The list came back empty, and the reader took every capture for gone. Each part was right alone. Tried with `chmod 0` on `Kept`.
+  → Forget something only after a look that saw everything. (`Keeper.Look.isWhole`, and "no words are forgotten" in the self-check)
+- **The last half second of typing was lost at Quit,** because notes are saved by a task that waits for a pause, and no task runs any more once an app quits. `applicationShouldTerminate` with `terminateLater` was left out on purpose:
+  an update can ask for the quit from inside the main queue, and then the answer might never come. That is a guess. → `AppState.saveBeforeQuitting` writes at once, without a task. New fields that save by themselves have to listen for `lastCall`.
 - **The keyboard didn't follow to a new pin** when the one before was still empty. Removing one field and adding another at the same moment left neither with the keyboard, and what was typed was lost.
   Why SwiftUI does that is a guess. → The empty pin goes to the new spot instead. (`PinBoard.add`)
 - **`contentMinSize` did nothing** on a window that holds an `NSHostingView`: the view put its own there, 303 by 150, and with `sizingOptions = []` even 0 by 0. → Give the SwiftUI view a `.frame(minWidth:minHeight:)`.

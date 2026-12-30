@@ -155,9 +155,11 @@ enum SelfCheck {
             try checkPins(box, check)
             try checkFixes(box, check)
             try checkPacks(box, check)
+            try checkWords(check)
+            try checkQuitting(check)
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 26
+        return failed == 0 && passed == 32
     }
 
     private static func checkPins(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
@@ -195,6 +197,53 @@ enum SelfCheck {
         check("what looks right is kept", there.filter(\.isKept).count == 2 && Fix.all(in: there).first?.verdict == .looksRight)
         check("an answered fix doesn't wait", Fix.waiting(in: there).isEmpty)
         for capture in there where capture.isKept { try box.pond.discard(capture.path) }
+    }
+
+    /// A folder that can't be read once must not cost the words of everything in it.
+    private static func checkWords(_ check: (String, Bool) -> Void) throws {
+        let box = try Sandbox()
+        defer { box.remove() }
+        let pack = try box.pond.startPack("Closed")
+        let inPack = try box.pond.add(try box.make("One.png", text: "Payment declined"), toPack: pack)
+        let kept = try box.pond.keep(try box.make("Two.png", text: "Payment declined"))
+        let keeper = Keeper(pond: box.pond, source: box.desktop), file = URL(fileURLWithPath: box.root + "/words.json")
+        func round(_ reader: Reader) -> (isWhole: Bool, words: [String: String]) {
+            wait {
+                let look = await keeper.look(turnedOn: nil, isPaused: false, collecting: nil)
+                return (look.isWhole, await reader.read(look.captures, isWhole: look.isWhole) ?? [:])
+            }
+        }
+        func saved() -> Int { (try? JSONDecoder().decode(Reading.self, from: Data(contentsOf: file)))?.count ?? 0 }
+        let reader = Reader(file: file)
+        check("reads what is kept and what is in packs", round(reader).words.count == 2 && saved() == 2)
+        for (folder, name) in [(box.pond.kept, "Kept"), (pack, "a pack")] {
+            chmod(folder, 0)
+            let look = round(reader)
+            chmod(folder, 0o755)
+            check("no words are forgotten while \(name) can't be read", !look.isWhole && saved() == 2)
+        }
+        try box.pond.discard(kept)
+        check("the words of one that is gone are forgotten", Array(round(reader).words.keys) == [inPack] && saved() == 1)
+    }
+
+    /// Neither waits for a task, because none runs any more once the app quits.
+    private static func checkQuitting(_ check: (String, Bool) -> Void) throws {
+        guard let settings = UserDefaults(suiteName: "dev.btran.puddle.check") else { return }
+        let box = try Sandbox()
+        defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.check") }
+        let shot = try box.pond.add(try box.make("Shot.png"), now: .now), pack = try box.pond.startPack("Bug")
+        let state = AppState(pond: box.pond, settings: settings, notices: nil, scratch: Scratch(folder: box.root + "/Scratch"), source: box.desktop)
+        guard let capture = try box.pond.look(now: .now).first(where: { $0.path == shot }) else { return }
+        let board = PinBoard(capture, state: state)
+        board.add(x: 0.5, y: 0.5)
+        if let pin = board.chosen { board.write("Typed just now", for: pin) }
+        board.saveNow()
+        check("a pinned note is saved when Puddle quits", try box.pond.look(now: .now).first { $0.path == shot }?.pins?.list.map(\.text) == ["Typed just now"])
+        let note = pack + "/Note.txt"
+        state.setNote("First", at: note, was: nil)
+        state.setNote("First and second", at: note, was: "First")
+        state.saveBeforeQuitting()
+        check("a note in a pack is saved when Puddle quits", (try? String(contentsOfFile: note, encoding: .utf8)) == "First and second")
     }
 
     private static func checkPacks(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
