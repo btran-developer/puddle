@@ -37,8 +37,8 @@ Needs macOS 26 or later and a Mac with Apple silicon (M1 or newer). Free, with n
 1. In Terminal: `brew install --cask btran-developer/tap/puddle`. Or download `Puddle.dmg` from https://github.com/btran-developer/puddle/releases/latest and drag Puddle onto Applications.
    Homebrew asks once whether you trust it: press y.
 2. Open Puddle. After a download, macOS stops it the first time: open System Settings, then Privacy & Security, and click Open Anyway beside Puddle.
-3. Click the frog in the menu bar, then **Start Catching**. macOS may ask whether Puddle may read your Desktop. Allow it, or nothing can be picked up.
-4. To have it always there, turn on **Open at Login** in the menu. That menu is the circle with three dots at the bottom right of the window. "The menu" below always means this one.
+3. Puddle's window opens by itself this first time. Press **Start Catching**. From then on, click the frog in the menu bar to see it. macOS may ask whether Puddle may read your Desktop. Allow it, or nothing can be picked up.
+4. Leave **Open at Login** on there, or Puddle catches nothing after a restart until you open it. You can change that later in the menu. That menu is the circle with three dots at the bottom right of the window. "The menu" below always means this one.
 
 What was on the Desktop before stays there. Puddle says how many older captures it sees, and **Move into Puddle** brings them in, with 7 full days each.
 
@@ -76,6 +76,8 @@ A message with a triangle and a colored border is about something that went wron
 After you keep, move or throw away something, press **Undo** at the bottom of the window, or Command-Z, to take it back. You have 10 seconds, until you do the next thing or quit Puddle. A capture gets back the days it had.
 
 **Open Folder** shows Puddle's folder in Finder.
+
+macOS hides icons in the menu bar when there is little room, such as beside the notch. To get to Puddle without the frog, open it again from Applications or Spotlight while it runs: the same content comes up in a window of its own.
 
 ## Keeping and clearing
 
@@ -211,6 +213,7 @@ You may move, rename and drag these files in Finder or any other app, and Puddle
 | New captures stay on the Desktop | Look whether Puddle is open, and not paused, which shows as two bars beside the frog. If its window says that macOS doesn't let it read the folder, press **Open Settings** and allow it there |
 | A capture isn't in the puddle | Look for the tray beside the frog: it has gone into the pack that is collecting. Press **Finish** when you are done with a pack |
 | Older captures stay on the Desktop | Press **Move into Puddle** |
+| The frog isn't in the menu bar | Open Puddle from Applications. If it was running, its window comes up. If it wasn't, the frog comes back |
 | No warning a day before | Allow notifications for Puddle in System Settings. The window says the same |
 | The agent says that Puddle isn't open | Open Puddle, then ask again |
 | The agent says that it wasn't allowed | Wait 10 minutes, ask again, and allow it in Puddle's question |

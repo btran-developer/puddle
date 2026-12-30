@@ -37,6 +37,8 @@ macOS stops it the first time, because it isn't registered with Apple. The note 
 
 After that Puddle keeps itself up to date. A new version goes in when Puddle quits, or at once with Restart Puddle.
 
+Can't see the frog in the menu bar? Open Puddle again, and its window comes up.
+
 ## Build it
 
 Run `scripts/build.sh`, then open `dist/current/Puddle.app`. It needs macOS 26 and Swift 6.2, and Xcode isn't needed. A copy that you build looks for no updates.

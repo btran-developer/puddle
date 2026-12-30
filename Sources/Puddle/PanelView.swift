@@ -10,6 +10,8 @@ struct PanelView: View {
     @State private var tab: Tab
     @State private var openedPack: String?
     @State private var query: String
+    /// Asked at the start, because without it catching ends when the Mac restarts, and nobody notices.
+    @State private var opensAtLogin = true
 
     init(state: AppState, agents: AgentDesk? = nil, query: String = "", tab: Tab = .puddle, openedPack: String? = nil) {
         self.state = state
@@ -61,7 +63,14 @@ struct PanelView: View {
                 .foregroundStyle(.secondary)
             Text("They live in Pictures, in a folder called Puddle. What is already in \(state.sourceName) stays there until you say so.")
                 .foregroundStyle(.secondary)
-            Button("Start Catching") { state.turnOn() }.buttonStyle(.borderedProminent).tint(Look.frog)
+            Text("Puddle is the frog in the menu bar. Can't see it there? Open Puddle again, and this window comes back.")
+                .foregroundStyle(.secondary)
+            Toggle("Open at Login", isOn: $opensAtLogin).help("Without it, Puddle catches nothing after a restart until you open it")
+            Button("Start Catching") {
+                state.turnOn()
+                if opensAtLogin != state.startsAtLogin { state.setStartsAtLogin(opensAtLogin) }
+            }
+            .buttonStyle(.borderedProminent).tint(Look.frog)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding([.horizontal, .bottom], 14)
