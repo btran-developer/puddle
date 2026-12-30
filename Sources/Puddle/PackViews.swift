@@ -144,6 +144,7 @@ private struct PackItemRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         time
+                        if state.copied == capture.path { Text("Copied").font(.caption) }
                         if let pins = capture.pins { Button(pins.summary) { state.pin(capture) }.buttonStyle(.borderless).font(.caption) }
                     }
                     NoteField(prompt: "What does it show?", text: note?.text ?? "") { state.setNote($0, at: capture.path + ".txt", was: $1) }

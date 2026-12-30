@@ -26,14 +26,18 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            if let message = state.message { Notice(text: message, button: "OK") { state.say(nil) } }
+            if let message = state.message { Notice(text: message.text, button: "OK", isProblem: message.isProblem) { state.say(nil) } }
             if let version = updates.ready { Notice(text: "Puddle \(version) is here.", button: "Restart Puddle") { updates.restart() } }
-            if let answer = updates.answer { Notice(text: answer.text, button: answer.isOver ? "OK" : nil) { updates.forgetAnswer() } }
+            if let answer = updates.answer { Notice(text: answer.text, button: answer.isOver ? "OK" : nil, isProblem: answer.isProblem) { updates.forgetAnswer() } }
             if state.turnedOn == nil { welcome } else { list }
             if let last = agents?.last {
                 Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.horizontal, 14).padding(.bottom, 8).help(last)
             }
             Divider()
+            if let last = state.undoable {
+                UndoLine(text: last.text) { state.undo() }.padding(.horizontal, 12).padding(.vertical, 8)
+                Divider()
+            }
             footer
         }
         .frame(width: 360)
@@ -73,9 +77,9 @@ struct PanelView: View {
     }
 
     @ViewBuilder private var list: some View {
-        ForEach(state.look.problems, id: \.self) { Notice(text: $0, button: nil) {} }
+        ForEach(state.look.problems, id: \.self) { Notice(text: $0, button: nil, isProblem: true) {} }
         if state.look.isLockedOut {
-            Notice(text: "macOS doesn't let Puddle read \(state.sourceName), so new captures stay there.", button: "Open Settings") { state.openPrivacy() }
+            Notice(text: "macOS doesn't let Puddle read \(state.sourceName), so new captures stay there.", button: "Open Settings", isProblem: true) { state.openPrivacy() }
         }
         if !state.look.older.isEmpty {
             Notice(text: Voice.tidy(state.look.older.count, folder: state.sourceName), button: "Move into Puddle") { state.tidy() }
@@ -184,16 +188,20 @@ struct TipsAlways: NSViewRepresentable {
 struct Notice: View {
     let text: String
     let button: String?
+    /// Something is wrong: a sign and a border, so that it doesn't pass for good news. Never the color alone.
+    var isProblem = false
     let action: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
+            if isProblem { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Look.warm).accessibilityLabel("Problem") }
             Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if let button { Button(button, action: action).controlSize(.small) }
         }
         .padding(8)
-        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 8))
+        .background(isProblem ? AnyShapeStyle(Look.warm.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.6)), in: .rect(cornerRadius: 8))
+        .overlay { if isProblem { RoundedRectangle(cornerRadius: 8).strokeBorder(Look.warm.opacity(0.6)) } }
         .padding(.horizontal, 12).padding(.bottom, 8)
     }
 }
@@ -209,12 +217,16 @@ private struct Row: View {
         capture.hasDefaultName ? capture.taken.formatted(.dateTime.month(.abbreviated).day().hour().minute().second()) : capture.name
     }
 
+    private var isCopied: Bool { state.copied == capture.path }
+
     var body: some View {
         HStack(spacing: 10) {
             Thumbnail(capture: capture)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).lineLimit(1).truncationMode(.middle).help(capture.name)
-                if let line = Search.line(query, in: state.words[capture.path]) {
+                if isCopied {
+                    Text("Copied").font(.caption)
+                } else if let line = Search.line(query, in: state.words[capture.path]) {
                     Text("“\(line)”").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).help(line)
                 } else { HStack(spacing: 6) {
                     if let days = capture.daysLeft(now: .now) {
@@ -242,9 +254,9 @@ private struct Row: View {
                     .buttonStyle(.borderless).help("Turn this recording into stills").accessibilityLabel("Stills from \(capture.name)")
                     .opacity(isHovered ? 1 : 0.35)
             }
-            Button { state.copy(capture) } label: { Image(systemName: "doc.on.doc") }
+            Button { state.copy(capture) } label: { Image(systemName: isCopied ? "checkmark" : "doc.on.doc").frame(width: 16) }
                 .buttonStyle(.borderless).help(capture.kind == .screenshot ? "Copy this screenshot" : "Copy this recording").accessibilityLabel("Copy \(capture.name)")
-                .opacity(isHovered ? 1 : 0.35)
+                .opacity(isHovered || isCopied ? 1 : 0.35)
             if !capture.isKept { Button("Keep") { state.keep(capture) }.controlSize(.small).accessibilityLabel("Keep \(capture.name)") }
         }
         .padding(6).frame(height: 56)

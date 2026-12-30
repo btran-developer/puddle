@@ -8,9 +8,13 @@ struct CompareView: View {
     let fix: Fix
     let before: CGImage?
     let after: CGImage?
-    let answer: (Tie.Verdict) -> Void
+    /// Returns what went wrong.
+    let answer: (Tie.Verdict) async -> String?
     /// How much of the first picture is seen, from the left.
     @State private var share = 0.5
+    @State private var isAnswered = false
+    /// What came of the answer.
+    @State var said: AppState.Message?
 
     private var linesUp: Bool {
         guard let before, let after else { return false }
@@ -64,13 +68,28 @@ struct CompareView: View {
             }
             .font(.callout).opacity(linesUp ? 1 : 0).allowsHitTesting(linesUp)
             HStack(spacing: 10) {
-                Text(fix.note ?? "The agent wrote nothing about it.").foregroundStyle(fix.note == nil ? .secondary : .primary).lineLimit(2).help(fix.note ?? "")
+                if let said {
+                    if said.isProblem { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Look.warm).accessibilityLabel("Problem") }
+                    Text(said.text).lineLimit(3).help(said.text)
+                } else {
+                    Text(fix.note ?? "The agent wrote nothing about it.").foregroundStyle(fix.note == nil ? .secondary : .primary).lineLimit(2).help(fix.note ?? "")
+                }
                 Spacer(minLength: 8)
-                Button("Not Yet") { answer(.notYet) }.help("Then pin notes to the new picture to say why")
-                Button("Looks Right") { answer(.looksRight) }.buttonStyle(.borderedProminent).tint(Look.frog).help("Keeps both pictures")
+                Button("Not Yet") { give(.notYet) }.disabled(isAnswered).help("Then pin notes to the new picture to say why")
+                Button("Looks Right") { give(.looksRight) }.buttonStyle(.borderedProminent).tint(Look.frog).disabled(isAnswered).help("Keeps both pictures")
             }
         }
         .padding(.horizontal, 16)
+    }
+
+    private func give(_ verdict: Tie.Verdict) {
+        isAnswered = true
+        Task {
+            if let problem = await answer(verdict) {
+                said = .init(text: problem, isProblem: true)
+                isAnswered = false
+            } else { said = .init(text: verdict == .looksRight ? "Both pictures are kept." : "Now pin what is still wrong.") }
+        }
     }
 }
 
@@ -89,8 +108,13 @@ final class CompareWindows: NSObject, NSWindowDelegate {
             window.title = fix.before.name
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: CompareView(fix: fix, before: before, after: after) { [weak window] verdict in
-                state.answerFix(fix, verdict)
-                window?.close()
+                if let problem = await state.answerFix(fix, verdict) { return problem }
+                Task {
+                    // Long enough to read what came of it.
+                    if verdict == .looksRight { try? await Task.sleep(for: .seconds(1.5)) }
+                    window?.close()
+                }
+                return nil
             }.frame(minWidth: 520, minHeight: 380))
             window.setContentSize(Self.size(for: after, on: NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 800)))
             window.delegate = self

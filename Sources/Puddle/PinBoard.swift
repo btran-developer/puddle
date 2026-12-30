@@ -30,6 +30,8 @@ final class PinBoard {
     private(set) var isUnreadable = false
     private(set) var problem: String?
     private(set) var isCopied = false
+    /// Notes that somebody removed, the last one at the end, and where each was.
+    private var removed: [(pin: Pin, index: Int)] = []
     /// The one whose words are being written.
     var chosen: Pin.ID?
 
@@ -83,8 +85,18 @@ final class PinBoard {
     }
 
     func remove(_ id: Pin.ID) {
+        if let index = pins.firstIndex(where: { $0.id == id }), !pins[index].plain.isEmpty { removed.append((pins[index], index)) }
         pins.removeAll { $0.id == id }
         if chosen == id { chosen = nil }
+        changed()
+    }
+
+    /// Until the window is closed. Not while there is no room for one more.
+    var canUndoRemoving: Bool { !removed.isEmpty && pins.count < Pins.most }
+
+    func undoRemoving() {
+        guard canUndoRemoving, let last = removed.popLast() else { return }
+        pins.insert(last.pin, at: min(last.index, pins.count))
         changed()
     }
 

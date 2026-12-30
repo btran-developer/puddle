@@ -2,12 +2,21 @@ import AppKit
 import Observation
 import PuddleCore
 import ServiceManagement
+import SwiftUI
 
 @Observable
 final class AppState {
-    private(set) var look = Keeper.Look()
+    /// What is there, without what is on its way to the Trash.
+    var look: Keeper.Look { onItsWay.isEmpty ? found : found.without(onItsWay) }
+    private var found = Keeper.Look()
+    /// The last thing somebody did, while it can be taken back.
+    private(set) var undoable: Undoable?
+    /// Paths that look gone already. A few at most: the one that can be taken back, and one that is just going.
+    private var onItsWay: Set<String> = []
     /// What came of the last thing somebody did, when that needs words.
-    private(set) var message: String?
+    private(set) var message: Message?
+    /// The path of the capture that was just copied, for a moment.
+    private(set) var copied: String?
     private(set) var turnedOn: Date?
     private(set) var isPaused: Bool
     private(set) var startsAtLogin = false
@@ -33,6 +42,8 @@ final class AppState {
     @ObservationIgnored private var looksAgain = false
     @ObservationIgnored private var soon: Task<Void, Never>?
     @ObservationIgnored private var secondLook: Task<Void, Never>?
+    @ObservationIgnored private var messageGoes: Task<Void, Never>?
+    @ObservationIgnored private var undoableGoes: Task<Void, Never>?
     private struct UnsavedNote { let id = UUID(), text: String, path: String, was: String? }
     /// Notes in packs that are on their way to the disk, in order.
     @ObservationIgnored private var unsavedNotes: [UnsavedNote] = []
@@ -68,6 +79,7 @@ final class AppState {
     var nearlyDry: Int { drying.count { $0.daysLeft(now: .now).map(Drying.stage) == .nearlyDry } }
     var sourceName: String { FileManager.default.displayName(atPath: look.source) }
     var scenery: Scenery { turnedOn == nil ? .hello : Scenery(drying: drying.count, nearlyDry: nearlyDry) }
+    var detour: Detour? { Detour(isOn: turnedOn != nil, isPaused: isPaused, isBlocked: look.isLockedOut, isCollecting: collecting != nil) }
     var greeting: String { turnedOn == nil ? Voice.hello : Voice.greeting(drying: drying.count, nearlyDry: nearlyDry, kept: kept.count) }
 
     func captures(kept isKept: Bool, matching query: String) -> [Capture] {
@@ -120,12 +132,12 @@ final class AppState {
     }
 
     private func show(_ new: Keeper.Look) {
-        look = new
+        found = new
         index.forget(allBut: new.captures)
         // Only when Puddle could really look, and didn't just begin with this pack.
         if new.sawPacks, let path = collectingPath, path == new.collecting, collecting == nil {
             setCollecting(nil)
-            message = "The pack “\((path as NSString).lastPathComponent)” was moved or renamed, so new captures go into the puddle again."
+            tellProblem("The pack “\((path as NSString).lastPathComponent)” was moved or renamed, so new captures go into the puddle again.")
         }
         notices?.tell(warned: new.warned, dried: new.dried)
         watch([pond.captures, pond.kept, pond.packs] + (collecting.map { [$0.path] } ?? []) + (turnedOn != nil && !new.isLockedOut ? [new.source] : []))
@@ -139,20 +151,21 @@ final class AppState {
     }
 
     private func readWords() {
-        let captures = look.captures, isWhole = look.isWhole
+        // Also what is on its way to the Trash, because it can still come back.
+        let captures = found.captures, isWhole = found.isWhole
         Task {
             if isWhole { await scratch.forget(allBut: captures) }
             guard let words = await reader.read(captures, isWhole: isWhole) else { return }
             self.words = words
             // Something came while it was reading.
-            if look.captures.map(\.path) != captures.map(\.path) { readWords() }
+            if found.captures.map(\.path) != captures.map(\.path) { readWords() }
         }
     }
 
     /// For pictures: shows these without looking anywhere.
     func showSample(_ captures: [Capture], packs: [Pack] = [], words: [String: String]) {
         self.words = words
-        look = Keeper.Look(captures: captures, packs: packs, source: "/Desktop")
+        found = Keeper.Look(captures: captures, packs: packs, source: "/Desktop")
         collectingPath = packs.first?.path
         isPaused = false
     }
@@ -192,8 +205,8 @@ final class AppState {
     func setStartsAtLogin(_ starts: Bool) {
         do {
             if starts { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            message = nil
-        } catch { message = "Could not change this: \(error.localizedDescription)" }
+            say(nil)
+        } catch { tellProblem("Could not change this: \(error.localizedDescription)") }
         startsAtLogin = SMAppService.mainApp.status == .enabled
     }
 
@@ -203,15 +216,49 @@ final class AppState {
         refresh()
     }
 
-    func keep(_ capture: Capture) { change([capture.path]) { try $0.keep($1) } }
-    func letGo(_ capture: Capture) { change([capture.path]) { try $0.letGo($1, now: .now) } }
-    func discard(_ capture: Capture) { change([capture.path]) { try $0.discard($1) } }
     func tidy() { change(look.older) { try $0.add($1, now: .now) } }
 
     func change(_ paths: [String], _ change: @escaping @Sendable (Pond, String) throws -> Void) {
         Task {
-            message = await keeper.change(paths, change)
+            tellProblem(await keeper.change(paths, change))
             refresh()
+        }
+    }
+
+    // MARK: Taking back
+
+    /// One at a time, so the one before can't be taken back any more.
+    func offer(_ new: Undoable) {
+        finishUndoable()
+        undoable = new
+        if case .trash(let path, _, _) = new.kind { onItsWay.insert(path) }
+        AccessibilityNotification.Announcement(new.text).post()
+        undoableGoes = Task {
+            try? await Task.sleep(for: .seconds(Undoable.seconds))
+            if !Task.isCancelled { finishUndoable() }
+        }
+    }
+
+    /// The last thing somebody did, which then doesn't happen any more.
+    func takeUndoable() -> Undoable? {
+        undoableGoes?.cancel()
+        defer { undoable = nil }
+        if case .trash(let path, _, _) = undoable?.kind { onItsWay.remove(path) }
+        return undoable
+    }
+
+    /// From here on it can't be taken back.
+    private func finishUndoable() {
+        undoableGoes?.cancel()
+        guard let last = undoable else { return }
+        undoable = nil
+        guard case .trash(let path, _, let change) = last.kind else { return }
+        Task {
+            // Somebody may have moved it meanwhile, and then it stays there.
+            if FileManager.default.fileExists(atPath: path), let problem = await keeper.change([path], change) { tellProblem(problem) }
+            // Only once the list knows that it is gone, or it would show up for a moment.
+            show(await keeper.look(turnedOn: turnedOn, isPaused: isPaused, collecting: collectingPath))
+            onItsWay.remove(path)
         }
     }
 
@@ -220,7 +267,45 @@ final class AppState {
         return try await keeper.addCopy(of: path)
     }
 
-    func say(_ text: String?) { message = text }
+    /// What came of something, for the window to show.
+    struct Message: Equatable {
+        let text: String
+        /// Something went wrong. It looks different, and stays until somebody has seen it.
+        var isProblem = false
+    }
+
+    /// Good news leaves by itself.
+    func say(_ text: String?) {
+        show(text.map { Message(text: $0) })
+        guard text != nil else { return }
+        messageGoes = Task {
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { message = nil }
+        }
+    }
+
+    /// - Parameter text: nothing when it went well. An older problem stays, because nobody may have seen it yet.
+    func tellProblem(_ text: String?) { if let text { show(Message(text: text, isProblem: true)) } }
+
+    private func show(_ new: Message?) {
+        messageGoes?.cancel()
+        message = new
+        if let new { AccessibilityNotification.Announcement(new.text).post() }
+    }
+
+    /// For where Puddle's window has closed by now, such as after a panel of macOS.
+    /// From the run loop, not straight from the task: a task holds the main queue, and then Puddle catches nothing while this is open.
+    func alert(_ title: String, _ text: String) {
+        RunLoop.main.perform(inModes: [.common]) {
+            MainActor.assumeIsolated {
+                let alert = NSAlert()
+                alert.messageText = title
+                alert.informativeText = text
+                NSApp.activate()
+                alert.runModal()
+            }
+        }
+    }
 
     // MARK: Stills
 
@@ -248,13 +333,16 @@ final class AppState {
         // One that `keeper` wrote meanwhile is refused here, because the note no longer says what it did before.
         for note in unsavedNotes { try? pond.setNote(note.text, at: note.path, was: note.was) }
         unsavedNotes = []
+        // Somebody threw these away, and there is nobody left to take it back.
+        if case .trash(let path, _, let change) = undoable?.kind, FileManager.default.fileExists(atPath: path) { try? change(pond, path) }
+        undoable = nil
     }
 
     func setNote(_ text: String, at path: String, was: String?) {
         let note = UnsavedNote(text: text, path: path, was: was)
         unsavedNotes.append(note)
         Task {
-            say(await keeper.change([path]) { try $0.setNote(text, at: $1, was: was) })
+            tellProblem(await keeper.change([path]) { try $0.setNote(text, at: $1, was: was) })
             unsavedNotes.removeAll { $0.id == note.id }
             refresh()
         }
@@ -272,13 +360,12 @@ final class AppState {
 
     func compare(_ fix: Fix) { compareWindows.show(fix, state: self) }
 
-    func answerFix(_ fix: Fix, _ verdict: Tie.Verdict) {
-        Task {
-            message = await keeper.change([fix.after.path]) { pond, _ in try pond.answer(fix, verdict) }
-            refresh()
-            guard message == nil else { return }
-            if verdict == .notYet { pin(fix.after) } else { message = "Both pictures are kept." }
-        }
+    /// Returns what went wrong, for the window with the pictures to say. The one in the menu bar has closed by then.
+    func answerFix(_ fix: Fix, _ verdict: Tie.Verdict) async -> String? {
+        let problem = await keeper.change([fix.after.path]) { pond, _ in try pond.answer(fix, verdict) }
+        refresh()
+        if problem == nil, verdict == .notYet { pin(fix.after) }
+        return problem
     }
 
     /// For agents.
@@ -299,13 +386,24 @@ final class AppState {
     func copy(_ capture: Capture) {
         Task {
             let picture = await Self.png(capture)
+            // Before the clipboard is emptied, so that what was there stays.
+            guard FileManager.default.isReadableFile(atPath: capture.path) else { return tellProblem("Could not copy “\(capture.name)”. Puddle can't read the file.") }
             let item = NSPasteboardItem()
             // The file for Finder and mail, the picture for everything that takes pictures.
             item.setString(capture.url.absoluteString, forType: .fileURL)
             if let picture { item.setData(picture, forType: .png) }
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.writeObjects([item])
+            guard NSPasteboard.general.writeObjects([item]) else { return tellProblem("Could not copy “\(capture.name)”.") }
+            await showCopied(capture)
         }
+    }
+
+    /// Says so on the capture itself, for a moment.
+    func showCopied(_ capture: Capture, seconds: Double = 2) async {
+        copied = capture.path
+        AccessibilityNotification.Announcement("Copied").post()
+        try? await Task.sleep(for: .seconds(seconds))
+        if copied == capture.path { copied = nil }
     }
 
     @concurrent private nonisolated static func png(_ capture: Capture) async -> Data? {
