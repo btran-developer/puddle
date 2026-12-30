@@ -94,6 +94,27 @@ private struct Sandbox {
         if writer.status != .completed { throw writer.error ?? CocoaError(.fileWriteUnknown) }
     }
 
+    /// A list of made-up orders, much taller than a screen.
+    func makeTall(_ name: String) throws -> String {
+        let width = 1000, height = 6000, path = desktop + "/" + name
+        let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
+        NSColor.white.setFill()
+        NSRect(x: 0, y: 0, width: width, height: height).fill()
+        let look: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 26), .foregroundColor: NSColor.black]
+        for (number, top) in zip(1..., stride(from: 20, to: height - 40, by: 60)) {
+            // Counted from the bottom here.
+            let y = CGFloat(height - top - 40)
+            for (x, text) in [(40.0, "Order \(1000 + number)"), (320, ["Teapot, green", "Two cups", "Sugar bowl"][number % 3]), (700, "$\(12 + number * 7 % 40).00")] { (text as NSString).draw(at: NSPoint(x: x, y: y), withAttributes: look) }
+            NSColor.lightGray.setFill()
+            NSRect(x: 40, y: y - 8, width: 920, height: 1).fill()
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        try image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+        return path
+    }
+
     /// A pack as somebody could have made it, without its recording when that can't be written.
     func makePack() async throws -> String {
         let pack = try pond.startPack("Checkout bug")
@@ -395,7 +416,14 @@ enum SelfCheck {
             guard let file = try? await scratch.report(named: pack.name), await PackReport.write(pack, stills: stills, to: file) else { return nil }
             return PDFDocument(url: file)
         }
-        check("a report holds the notes", report.map { $0.pageCount > 0 && ["Checkout bug", "never finishes", "saved card", "At 0:01"].allSatisfy(($0.string ?? "").contains) } ?? false)
+        let long = try box.pond.startPack("Orders")
+        try box.pond.add(try box.makeTall("All orders.png"), toPack: long)
+        let tall = wait { () -> PDFDocument? in
+            guard let orders = try? box.pond.lookAtPacks().first(where: { $0.path == long }), let file = try? await scratch.report(named: "Orders"), await PackReport.write(orders, stills: [:], to: file) else { return nil }
+            return PDFDocument(url: file)
+        }
+        let isCut = tall.map { $0.pageCount == 6 && ["Part 1 of 11", "Part 11 of 11"].allSatisfy(($0.string ?? "").contains) } ?? false
+        check("a report holds the notes, and a tall picture in parts", isCut && report.map { $0.pageCount > 0 && ["Checkout bug", "never finishes", "saved card", "At 0:01"].allSatisfy(($0.string ?? "").contains) } ?? false)
         wait { await scratch.forget(allBut: []) }
         check("stills go with their recording", found.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
     }
@@ -457,11 +485,14 @@ enum Picture {
     }
 
     /// The PDF of a made-up pack.
-    static func report(to path: String) -> Bool {
+    /// - Parameter hasTall: with a picture that is much taller than a page.
+    static func report(to path: String, hasTall: Bool) -> Bool {
         guard let box = try? Sandbox() else { return false }
         defer { box.remove() }
         return wait {
-            guard (try? await box.makePack()) != nil, let pack = try? box.pond.lookAtPacks().first else { return false }
+            guard let folder = try? await box.makePack() else { return false }
+            if hasTall, (try? box.pond.add(box.makeTall("All orders.png"), toPack: folder)) == nil { return false }
+            guard let pack = try? box.pond.lookAtPacks().first else { return false }
             let stills = await Scratch(folder: box.root + "/Scratch").stills(of: pack.captures)
             print(pack.text(stills: stills))
             return await PackReport.write(pack, stills: stills, to: URL(fileURLWithPath: path))

@@ -6,8 +6,10 @@ import SwiftUI
 enum PackReport {
     struct Shown: Sendable {
         let image: CGImage
-        /// When it was in the recording.
-        let clock: String?
+        /// When it was in the recording, or which part of a tall picture it is.
+        let caption: String?
+        /// Whether the next one goes below it and not beside it.
+        var isPart = false
     }
 
     private static let margin: CGFloat = 48
@@ -38,8 +40,10 @@ enum PackReport {
         add(Title(pack: pack))
         for item in pack.items {
             // One after another, so that a large pack doesn't fill the memory.
-            let shown = await pictures(of: item, stills: stills)
-            add(ItemBlock(item: item, shown: shown, isMissing: item.capture != nil && shown.isEmpty))
+            let shown = await pictures(of: item, stills: stills, room: width), isCut = shown.first?.isPart == true
+            add(ItemBlock(item: item, shown: isCut ? Array(shown.prefix(1)) : shown, isMissing: item.capture != nil && shown.isEmpty))
+            // In blocks of their own, so that they can go on over many pages.
+            if isCut { for part in shown.dropFirst() { add(PictureBlock(shown: part, width: width, height: Slices.tallest)) } }
             for (pin, number) in zip(item.capture?.pins?.list ?? [], 1...) {
                 for text in parts("\(number). \(pin.text)") { add(Text(text).font(.system(size: 12)).foregroundStyle(.black)) }
             }
@@ -83,13 +87,19 @@ enum PackReport {
 
     private static func rest(of item: Pack.Item) -> [String] { text(of: item).map { Array(parts($0).dropFirst()) } ?? [] }
 
-    @concurrent private nonisolated static func pictures(of item: Pack.Item, stills: [String: [Still]]) async -> [Shown] {
+    @concurrent private nonisolated static func pictures(of item: Pack.Item, stills: [String: [Still]], room: CGFloat) async -> [Shown] {
         guard let capture = item.capture else { return [] }
         if capture.kind == .screenshot {
-            guard let image = Marks.small(capture.url, side: 1800) else { return [] }
-            return [Shown(image: capture.pins.flatMap { Marks.draw($0.list, on: image) } ?? image, clock: nil)]
+            let size = Marks.size(of: capture.url) ?? (0, 0)
+            guard let small = Marks.small(capture.url, side: Slices.side(width: size.width, height: size.height)) else { return [] }
+            let image = capture.pins.flatMap { Marks.draw($0.list, on: small) } ?? small
+            guard let slices = Slices(width: image.width, height: image.height, room: room) else { return [Shown(image: image, caption: nil)] }
+            return zip(slices.parts, 1...).compactMap { rows, number in
+                image.cropping(to: CGRect(x: 0, y: rows.lowerBound, width: image.width, height: rows.count))
+                    .map { Shown(image: $0, caption: "Part \(number) of \(slices.parts.count)", isPart: true) }
+            }
         }
-        return (stills[capture.path] ?? []).compactMap { still in Marks.small(URL(fileURLWithPath: still.path), side: 900).map { Shown(image: $0, clock: still.clock) } }
+        return (stills[capture.path] ?? []).compactMap { still in Marks.small(URL(fileURLWithPath: still.path), side: 900).map { Shown(image: $0, caption: "At \(still.clock)") } }
     }
 
     // MARK: Blocks
@@ -128,22 +138,28 @@ enum PackReport {
                     Text("\(capture.name) can't be shown here.").font(.system(size: 11)).foregroundStyle(.gray)
                 }
                 if shown.count == 1 {
-                    picture(shown[0], width: PackReport.width, height: 420)
+                    PictureBlock(shown: shown[0], width: PackReport.width, height: shown[0].isPart ? Slices.tallest : 420)
                 } else {
                     ForEach(Array(stride(from: 0, to: shown.count, by: 2)), id: \.self) { start in
-                        HStack(alignment: .top, spacing: 10) { ForEach(start..<min(start + 2, shown.count), id: \.self) { picture(shown[$0], width: (PackReport.width - 10) / 2, height: 160) } }
+                        HStack(alignment: .top, spacing: 10) { ForEach(start..<min(start + 2, shown.count), id: \.self) { PictureBlock(shown: shown[$0], width: (PackReport.width - 10) / 2, height: 160) } }
                     }
                 }
             }
         }
+    }
 
-        private func picture(_ shown: Shown, width: CGFloat, height: CGFloat) -> some View {
+    private struct PictureBlock: View {
+        let shown: Shown
+        let width: CGFloat
+        let height: CGFloat
+
+        var body: some View {
             VStack(alignment: .leading, spacing: 2) {
                 // The border comes before the frame, or it surrounds the room beside the picture, too.
                 Image(decorative: shown.image, scale: 1).resizable().scaledToFit()
                     .border(Color(white: 0.8), width: 0.5)
                     .frame(maxWidth: min(width, CGFloat(shown.image.width)), maxHeight: min(height, CGFloat(shown.image.height)), alignment: .leading)
-                if let clock = shown.clock { Text("At \(clock)").font(.system(size: 10)).foregroundStyle(.gray) }
+                if let caption = shown.caption { Text(caption).font(.system(size: 10)).foregroundStyle(.gray) }
             }
         }
     }

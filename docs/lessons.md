@@ -55,6 +55,8 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A border after a frame surrounds the frame, not the picture.** In the report the last still had a large empty box beside it. → `.border` before `.frame`. Turn a new report into pictures and look at it:
   the check that its words are there passed all the time.
 - **A long paragraph was cut inside a word,** because the report split it after 600 letters. Notes with short lines didn't show that. → Try a report with a long paragraph, a tall picture, a wide one and a broken one.
+- **A very tall screenshot was 70 points wide in the report,** because each picture had to fit into 420 points of height, and no text in it could be read. → It is cut into parts, two to a page. (`Slices`)
+  A larger limit in `Marks.small` goes with it, or the parts are only a blurred picture made wide.
 - **The note field can be typed into without a window on the screen.** Put the view into an `NSWindow` whose `isKeyWindow` is true, make the field first responder, and give its editor one letter after another.
   → Look for the empty field by `isEmpty`: every text has the prefix "", so a test typed into the wrong note and blamed the app.
 - **A test with a whole `AppState` that is turned on would move real captures,** because it looks where macOS saves them. → Compile it from copies whose save folder, mailbox and scratch folder are inside `dist`, with

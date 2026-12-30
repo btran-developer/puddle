@@ -125,6 +125,7 @@ A pack gathers captures and notes about one thing, such as a bug, in the order t
 
 More:
 
+- A very tall screenshot, such as a whole web page, is cut into parts below each other in the PDF, so that its text can be read. Each part begins a little before the last one ends.
 - **Collect Here** goes on with an older pack. One pack collects at a time.
 - **Add to Pack**, on a right-click, puts in a capture that you already have. **Put Back in the Puddle** takes one out.
 - **Move Pack to Trash** throws away the pack with everything in it.
