@@ -21,8 +21,6 @@ public struct Reading: Codable, Equatable, Sendable {
 
     public init() {}
 
-    public var count: Int { entries.count }
-
     public func text(of print: Print) -> String? { entries.first { $0.print == print }?.text }
 
     public mutating func note(_ text: String, for print: Print) {

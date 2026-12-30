@@ -213,7 +213,7 @@ enum SelfCheck {
                 return (look.isWhole, await reader.read(look.captures, isWhole: look.isWhole) ?? [:])
             }
         }
-        func saved() -> Int { (try? JSONDecoder().decode(Reading.self, from: Data(contentsOf: file)))?.count ?? 0 }
+        func saved() -> Int { (((try? JSONSerialization.jsonObject(with: Data(contentsOf: file))) as? [String: Any])?["entries"] as? [Any])?.count ?? 0 }
         let reader = Reader(file: file)
         check("reads what is kept and what is in packs", round(reader).words.count == 2 && saved() == 2)
         for (folder, name) in [(box.pond.kept, "Kept"), (pack, "a pack")] {
