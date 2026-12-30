@@ -12,8 +12,8 @@ private struct Sandbox {
         func trash(_ path: String) throws { try FileManager.default.moveItem(atPath: path, toPath: folder + "/" + (path as NSString).lastPathComponent) }
     }
 
-    /// By the name that `FileHold` finds, /private/var and not /var, or nothing could be pinned here.
-    let root = (FileHold(NSTemporaryDirectory())?.path ?? "/private/tmp") + "/puddle-" + UUID().uuidString
+    /// Behind a link, since macOS has /var for /private/var. So the checks also see what happens with a Pictures folder that is a link to another disk.
+    let root = NSTemporaryDirectory() + "puddle-" + UUID().uuidString
     let pond: Pond
     var desktop: String { root + "/Desktop" }
 
@@ -248,7 +248,7 @@ enum SelfCheck {
         let hold = FileHold(kept)
         let back = try box.pond.letGo(kept, now: .now)
         // macOS names its temporary folder in two ways.
-        check("an open picture is found where it went", hold?.path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path } == URL(fileURLWithPath: back).resolvingSymlinksInPath().path)
+        check("an open picture is found where it went, by Puddle's own name for it", hold?.path.map(box.pond.own) == back && hold?.path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path } == URL(fileURLWithPath: back).resolvingSymlinksInPath().path)
         try box.pond.setPins([], on: back, now: .now)
         wait { await scratch.forget(allBut: []) }
         check("the marked copy goes with its picture", try box.pond.look(now: .now).allSatisfy { $0.pins == nil } && marked.map { !FileManager.default.fileExists(atPath: $0.path) } ?? false)
