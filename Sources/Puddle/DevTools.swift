@@ -369,7 +369,14 @@ enum SelfCheck {
             guard let file = try? await scratch.report(named: pack.name), await PackReport.write(pack, stills: stills, to: file) else { return nil }
             return PDFDocument(url: file)
         }
-        check("a report holds the notes", report.map { $0.pageCount > 0 && ["Checkout bug", "never finishes", "saved card", "At 0:01"].allSatisfy(($0.string ?? "").contains) } ?? false)
+        let long = try box.pond.startPack("Orders")
+        try box.pond.add(try box.makeTall("All orders.png"), toPack: long)
+        let tall = wait { () -> PDFDocument? in
+            guard let orders = try? box.pond.lookAtPacks().first(where: { $0.path == long }), let file = try? await scratch.report(named: "Orders"), await PackReport.write(orders, stills: [:], to: file) else { return nil }
+            return PDFDocument(url: file)
+        }
+        let isCut = tall.map { $0.pageCount == 6 && ["Part 1 of 11", "Part 11 of 11"].allSatisfy(($0.string ?? "").contains) } ?? false
+        check("a report holds the notes, and a tall picture in parts", isCut && report.map { $0.pageCount > 0 && ["Checkout bug", "never finishes", "saved card", "At 0:01"].allSatisfy(($0.string ?? "").contains) } ?? false)
         wait { await scratch.forget(allBut: []) }
         check("stills go with their recording", found.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
     }
