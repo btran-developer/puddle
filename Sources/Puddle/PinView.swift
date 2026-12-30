@@ -80,6 +80,7 @@ struct PinView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if board.canUndoRemoving { UndoLine(text: "Note removed.") { board.undoRemoving() } }
             if let problem = board.problem { Text(problem).font(.callout).foregroundStyle(Look.warm).fixedSize(horizontal: false, vertical: true) }
             Text(board.isCopied ? "Copied. Paste it to your agent." : "Saved as you type. An agent that knows Puddle can also be told to look at your notes.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

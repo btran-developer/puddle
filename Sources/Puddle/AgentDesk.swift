@@ -54,13 +54,13 @@ final class AgentDesk {
     func setUp() {
         let problem = skill.install()
         isSetUp = skill.isInstalled
-        state.say(problem ?? "Your agents know about Puddle from their next session on.")
+        if let problem { state.tellProblem(problem) } else { state.say("Your agents know about Puddle from their next session on.") }
     }
 
     func remove() {
         let problem = skill.uninstall()
         isSetUp = skill.isInstalled
-        state.say(problem)
+        state.tellProblem(problem)
     }
 
     func stopAllowing(_ project: String) { setAllowed(allowed.filter { $0 != project }) }

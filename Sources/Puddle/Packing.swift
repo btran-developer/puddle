@@ -28,7 +28,7 @@ extension AppState {
             collect(in: path)
             return path
         } catch {
-            say(error.localizedDescription)
+            tellProblem(error.localizedDescription)
             return nil
         }
     }
@@ -37,14 +37,6 @@ extension AppState {
     func finishPack() { setCollecting(nil) }
 
     // MARK: Changing
-
-    func add(_ capture: Capture, to pack: Pack) { change([capture.path]) { try $0.add($1, toPack: pack.path) } }
-    func takeOut(_ capture: Capture) { letGo(capture) }
-    func discardFromPack(_ path: String) { change([path]) { try $0.discardFromPack($1) } }
-    func discardPack(_ pack: Pack) {
-        if collectingPath == pack.path { finishPack() }
-        change([pack.path]) { try $0.discardPack($1) }
-    }
 
     func addNote(_ text: String, to pack: Pack) { change([pack.path]) { try $0.addNote(text, toPack: $1) } }
 
@@ -83,7 +75,12 @@ extension AppState {
             panel.nameFieldStringValue = pack.name + ".pdf"
             NSApp.activate()
             guard await panel.begin() == .OK, let place = panel.url else { return "" }
-            return (try? data.write(to: place, options: .atomic)) == nil ? nil : "Saved \(place.lastPathComponent)."
+            // Puddle's own window has closed by now, so Finder shows it, and an alert says what went wrong.
+            do {
+                try data.write(to: place, options: .atomic)
+                NSWorkspace.shared.activateFileViewerSelecting([place])
+            } catch { state.alert("Could not save “\(place.lastPathComponent)”.", error.localizedDescription) }
+            return ""
         }
     }
 
@@ -99,7 +96,7 @@ extension AppState {
         Task {
             let said = await work(self)
             isHandingOver = false
-            say(said == nil ? "Could not make this from “\(pack.name)”." : said == "" ? nil : said)
+            if let said { say(said.isEmpty ? nil : said) } else { tellProblem("Could not make this from “\(pack.name)”.") }
         }
     }
 }

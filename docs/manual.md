@@ -67,9 +67,13 @@ Below are three lists: **In the puddle**, **Kept** and **Packs**.
 On a capture:
 
 - Double-click opens it. Drag it into another app, such as a mail or a chat.
-- The two sheets copy it, to paste as a picture or a file. The map pin opens **Pin Notes…** on a screenshot, and the film opens **Turn into Stills…** on a recording.
+- The two sheets copy it, to paste as a picture or a file. The row says "Copied" for a moment. The map pin opens **Pin Notes…** on a screenshot, and the film opens **Turn into Stills…** on a recording.
 - **Keep** moves it to **Kept**.
 - Right-click for everything else: **Open**, **Copy**, **Show in Finder**, **Add to Pack**, **Put Back in the Puddle**, **Move to Trash**.
+
+A message with a triangle and a colored border is about something that went wrong. It stays until you press **OK**, or until what it is about is mended. Other messages go by themselves.
+
+After you keep, move or throw away something, press **Undo** at the bottom of the window, or Command-Z, to take it back. You have 10 seconds, until you do the next thing or quit Puddle. A capture gets back the days it had.
 
 **Open Folder** shows Puddle's folder in Finder.
 
@@ -80,6 +84,7 @@ On a capture:
 - After that it goes to the Trash. Puddle never deletes anything for good and never empties the Trash.
 - **Keep** stops the clock. **Put Back in the Puddle** starts it again, with 7 full days.
 
+What you throw away yourself disappears from the list at once and reaches the Trash 10 seconds later, so that **Undo** can bring it back.
 To get something back from the Trash, right-click it there and choose Put Back. What came from the puddle returns there with 7 full days. To have it stay for good, press **Keep** then, or drag it from the Trash into `Pictures/Puddle/Kept`.
 One that Puddle 0.1.1 or older cleared still has its days used up, so Put Back sends it to the Trash again: drag that one into `Kept`.
 
@@ -100,7 +105,7 @@ Type into **Search names and the text inside**. All the words have to be there, 
 2. Click a spot in the picture and write what is wrong there. Each note gets a number. Drag a number to move it, up to 50 on one picture.
 3. **Copy for an Agent**, and paste. Or tell an agent that knows Puddle: "Fix my notes in Puddle and show me the result."
 
-Notes save as you type and stay with the file. The picture itself isn't changed. Recordings can't have pins. In a pack's report the numbers are drawn into the picture.
+Notes save as you type and stay with the file. If you remove one by mistake, press **Undo** before you close its window. The picture itself isn't changed. Recordings can't have pins. In a pack's report the numbers are drawn into the picture.
 
 ## A recording as stills
 
@@ -125,7 +130,7 @@ A pack gathers captures and notes about one thing, such as a bug, in the order t
 3. Press **Finish**. New captures go into the puddle again.
 4. Hand it over:
    - **Copy Report** copies a PDF to paste into a mail or a chat. Up to 6 stills stand in for each recording.
-   - **Save Report…**, on a right-click or under the three dots of the pack, saves the same PDF as a file.
+   - **Save Report…**, on a right-click or under the three dots of the pack, saves the same PDF as a file and shows it in Finder.
    - To send the recordings themselves, too, choose **Show in Finder** on a right-click on the pack, and compress that folder there. Add the saved PDF to it first if you want both.
    - **Copy for an Agent** copies the notes and the paths of the pictures as text. The agent has to be on this Mac to open them.
 
@@ -142,7 +147,7 @@ More:
 When an agent fixed what you pinned, it can put a picture of the result beside yours. Puddle then says that an agent has a fix.
 
 1. Press **Compare**. Drag over the picture to see one and the other. Two pictures of different shapes are shown side by side.
-2. **Looks Right** keeps both. **Not Yet** opens the new picture, so that you can pin what is still wrong.
+2. **Looks Right** keeps both, and the window says so before it closes. **Not Yet** opens the new picture, so that you can pin what is still wrong.
 
 ## Working with agents
 
