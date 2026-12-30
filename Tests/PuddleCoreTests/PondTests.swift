@@ -122,6 +122,48 @@ import Testing
         try FileManager.default.removeItem(atPath: world.bin)
         #expect(try world.pond.tend(now: after(days: 7)).failed == ["a.png"])
         #expect(world.names(world.pond.captures) == ["a.png"])
+        // Its days went on, so it goes as soon as the Trash works again.
+        try FileManager.default.createDirectory(atPath: world.bin, withIntermediateDirectories: true)
+        #expect(try world.pond.tend(now: after(days: 7)).dried == ["a.png"])
+    }
+
+    @Test func onePutBackFromTheTrashGetsItsDaysAgain() throws {
+        let world = try World()
+        defer { world.remove() }
+        let shot = try world.pond.add(try world.make("a.png", in: world.desktop), now: start)
+        _ = try world.pond.tend(now: after(days: 6))
+        #expect(try world.pond.tend(now: after(days: 7)).dried == ["a.png"])
+        // As Finder's Put Back does it.
+        try FileManager.default.moveItem(atPath: world.bin + "/a.png", toPath: shot)
+        #expect(try world.pond.tend(now: after(days: 8)) == .init())
+        #expect(try world.pond.look(now: after(days: 8)).map { $0.daysLeft(now: after(days: 8)) } == [7])
+        // It dries up again like any other, with a new warning.
+        #expect(try world.pond.tend(now: after(days: 14)).warned == ["a.png"])
+        #expect(try world.pond.tend(now: after(days: 15)).dried == ["a.png"])
+    }
+
+    @Test func oneThrownAwayByHandGetsItsDaysAgainToo() throws {
+        let world = try World()
+        defer { world.remove() }
+        let shot = try world.pond.add(try world.make("a.png", in: world.desktop), now: start)
+        _ = try world.pond.tend(now: after(days: 6))
+        try world.pond.discard(shot)
+        try FileManager.default.moveItem(atPath: world.bin + "/a.png", toPath: shot)
+        #expect(try world.pond.tend(now: after(days: 20)) == .init())
+        #expect(world.names(world.pond.captures) == ["a.png"])
+    }
+
+    @Test func oneThatCannotLoseItsDaysStays() throws {
+        let world = try World()
+        defer { world.remove() }
+        let shot = try world.pond.add(try world.make("a.png", in: world.desktop), now: start)
+        _ = try world.pond.tend(now: after(days: 6))
+        world.notes.refuses = true
+        #expect(try world.pond.tend(now: after(days: 7)).failed == ["a.png"])
+        #expect(world.names(world.pond.captures) == ["a.png"])
+        // Somebody who throws it away means it.
+        try world.pond.discard(shot)
+        #expect(world.names(world.bin) == ["a.png"])
     }
 
     @Test func theFrogCounts() {

@@ -73,7 +73,8 @@ On a capture:
 - After that it goes to the Trash. Puddle never deletes anything for good and never empties the Trash.
 - **Keep** stops the clock. **Put Back in the Puddle** starts it again, with 7 full days.
 
-To get something back from the Trash, drag it from there into `Pictures/Puddle/Kept`. Don't use Finder's Put Back for one that ran out of days: it lands in the puddle with its days still used up, and goes again.
+To get something back from the Trash, right-click it there and choose Put Back. What came from the puddle returns there with 7 full days. To have it stay for good, press **Keep** then, or drag it from the Trash into `Pictures/Puddle/Kept`.
+One that Puddle 0.1.1 or older cleared still has its days used up, so Put Back sends it to the Trash again: drag that one into `Kept`.
 
 The 7 days are the same for everybody and can't be changed.
 

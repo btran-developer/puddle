@@ -153,6 +153,12 @@ enum SelfCheck {
             _ = Attribute.write(Data([1]), Attribute.recording, on: film)
             check("finds a recording by its own note", try box.pond.found(in: box.desktop, isMarked: isMarked).map(\.kind) == [.recording])
             check("goes when it is dry", try box.pond.tend(now: start + 7 * day).dried == ["Screenshot.png"])
+            // As Finder's Put Back does it.
+            try FileManager.default.moveItem(atPath: box.root + "/Bin/Screenshot.png", toPath: caught)
+            let later = start + 8 * day
+            let isLeft = try box.pond.tend(now: later) == .init()
+            check("one put back from the Trash stays, with its days again", try isLeft && box.pond.look(now: later).first { $0.path == caught }?.daysLeft(now: later) == Drying.days)
+            try box.pond.discard(caught)
             try checkPins(box, check)
             try checkFixes(box, check)
             try checkPacks(box, check)
@@ -160,7 +166,7 @@ enum SelfCheck {
             try checkQuitting(check)
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 32
+        return failed == 0 && passed == 33
     }
 
     private static func checkPins(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
