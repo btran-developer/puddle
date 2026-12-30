@@ -118,7 +118,7 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **On Linux a moved file has a new creation date.** Foundation gives the time of the last change there, so a test that compared a pack before and after a move failed, although nothing was wrong.
   → Compare paths and words after a move, not dates. (`UndoingTests`)
 - **Taking something back from the Trash isn't up to Puddle.** macOS may not let an app reach a file there, so an Undo that depends on it can fail just when somebody needs it.
-  → What somebody throws away only looks gone for 10 seconds and goes after that, or when Puddle quits. If Puddle crashes in between, the capture stays. (`AppState.offer`, `finishUndoable`)
+  → What somebody throws away only looks gone for 10 seconds. It goes after that, or sooner with the next thing somebody does or when Puddle quits. If Puddle crashes in between, the capture stays. (`AppState.offer`, `finishUndoable`)
 - **What came of a click was said in a window that had closed.** The menu bar's window goes when another one comes to the front, so "Saved" and "Both pictures are kept" were there only for somebody who opened it again. Read in the code, not seen on a screen.
   → Say what came of a click in the window it was made in. After a panel of macOS, use Finder or an alert. (`AppState.alert`, `CompareView.give`)
 - **The next thing that went well wiped an error that nobody had read yet.** Each change set the one message to nothing at the end. A picture that should have shown both had no error in it.
