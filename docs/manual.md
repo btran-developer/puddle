@@ -86,7 +86,7 @@ macOS hides icons in the menu bar when there is little room, such as beside the 
 - After that it goes to the Trash. Puddle never deletes anything for good and never empties the Trash.
 - **Keep** stops the clock. **Put Back in the Puddle** starts it again, with 7 full days.
 
-What you throw away yourself disappears from the list at once and reaches the Trash 10 seconds later, so that **Undo** can bring it back.
+What you throw away yourself disappears from the list at once and reaches the Trash when its 10 seconds are over, or sooner when you do the next thing or quit Puddle. Until then, **Undo** brings it back.
 To get something back from the Trash, right-click it there and choose Put Back. What came from the puddle returns there with 7 full days. To have it stay for good, press **Keep** then, or drag it from the Trash into `Pictures/Puddle/Kept`.
 One that Puddle 0.1.1 or older cleared still has its days used up, so Put Back sends it to the Trash again: drag that one into `Kept`.
 
