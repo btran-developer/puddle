@@ -12,17 +12,22 @@ final class AgentDesk {
 
     @ObservationIgnored private let state: AppState
     @ObservationIgnored private let settings: UserDefaults
-    @ObservationIgnored private let box = Mailbox()
+    @ObservationIgnored private let box: Mailbox
+    /// Asks the person about a project, by its folder.
+    @ObservationIgnored private let ask: @MainActor (String) async -> Bool
     @ObservationIgnored private var watch: FolderWatch?
     @ObservationIgnored private var isAnswering = false
-    @ObservationIgnored private var waiting: [Mailbox.Request] = []
+    @ObservationIgnored private var isAsking = false
+    @ObservationIgnored private var desk = Desk()
     @ObservationIgnored private var refused: [String: Date] = [:]
     @ObservationIgnored private let skill = AgentSkill(
         home: TestCopy.current?.home ?? NSHomeDirectory(), command: AgentDesk.command)
     static var command: String { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/puddle").path }
 
-    init(state: AppState, settings: UserDefaults) {
+    init(state: AppState, settings: UserDefaults, box: Mailbox = Mailbox(), ask: @escaping @MainActor (String) async -> Bool = { await AgentDesk.ask($0) }) {
         self.state = state
+        self.box = box
+        self.ask = ask
         self.settings = settings
         allowed = settings.stringArray(forKey: "allowedProjects") ?? []
     }
@@ -33,7 +38,7 @@ final class AgentDesk {
         openBox()
     }
 
-    private func openBox() {
+    func openBox() {
         guard (try? box.open()) != nil else { return }
         // macOS tidies its temporary folder now and then, also this one.
         watch = FolderWatch(box.folder) { [weak self] in
@@ -67,23 +72,47 @@ final class AgentDesk {
 
     // MARK: Answering
 
-    /// One after another, so there is never more than one question on the screen.
     private func answerAll() {
         // Taken at once, also while a question is open: to the command, a request that nobody takes means that Puddle is closed.
-        waiting += box.take()
+        desk.take(box.take(), standing: standing)
+        answerReady()
+        askNext()
+    }
+
+    /// One after another, also while a question about another project is open.
+    private func answerReady() {
         guard !isAnswering else { return }
         isAnswering = true
         Task {
-            while !waiting.isEmpty {
-                let request = waiting.removeFirst()
-                box.answer(request, with: await answer(request))
-            }
+            while let request = desk.next() { box.answer(request, with: await answer(request)) }
             isAnswering = false
         }
     }
 
+    /// One after another, so there is never more than one question on the screen.
+    private func askNext() {
+        guard !isAsking else { return }
+        isAsking = true
+        Task {
+            while let project = desk.question {
+                if await ask(project) { setAllowed(allowed.filter { $0 != project } + [project]) } else { refused[project] = .now }
+                desk.settle(project)
+                answerReady()
+            }
+            isAsking = false
+        }
+    }
+
+    private func standing(_ project: String) -> Desk.Standing {
+        if allowed.contains(project) { return .allowed }
+        // An agent that asks again and again doesn't get another question at once.
+        if let no = refused[project], Date.now.timeIntervalSince(no) < 600 { return .refused }
+        return .unknown
+    }
+
     private func answer(_ request: Mailbox.Request) async -> Mailbox.Answer {
-        guard await isAllowed(request.project) else { return .init(problem: "the user didn't allow it") }
+        // Looked up again, because somebody can take a yes back meanwhile.
+        guard standing(request.project) == .allowed else { return .init(problem: "the user didn't allow it") }
         let project = (request.project as NSString).lastPathComponent
         if case .add(let path) = request.call {
             do {
@@ -141,23 +170,14 @@ final class AgentDesk {
 
     private func note(_ text: String) { last = text + ", " + Date.now.formatted(date: .omitted, time: .shortened) }
 
-    private func isAllowed(_ project: String) async -> Bool {
-        if allowed.contains(project) { return true }
-        // An agent that asks again and again doesn't get another question at once.
-        if let no = refused[project], Date.now.timeIntervalSince(no) < 600 { return false }
-        guard await ask(project) else { refused[project] = .now; return false }
-        setAllowed(allowed + [project])
-        return true
-    }
-
     /// From the run loop, not straight from the task: a task holds the main queue, and then Puddle catches nothing while the question is open.
-    private func ask(_ project: String) async -> Bool {
+    private static func ask(_ project: String) async -> Bool {
         await withCheckedContinuation { answered in
-            RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { answered.resume(returning: self.askNow(project)) } }
+            RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { answered.resume(returning: askNow(project)) } }
         }
     }
 
-    private func askNow(_ project: String) -> Bool {
+    private static func askNow(_ project: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = "Let agents in “\((project as NSString).lastPathComponent)” use your captures?"
         alert.informativeText = "An agent working in \((project as NSString).abbreviatingWithTildeInPath) wants to use Puddle. It could then look at any capture in it, and add new ones. You can take this back in Puddle's menu, under Agents."

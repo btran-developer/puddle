@@ -227,9 +227,10 @@ enum SelfCheck {
             try checkSteps(box, check)
             try checkWords(check)
             try checkQuitting(check)
+            try checkAgents(check)
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 36
+        return failed == 0 && passed == 37
     }
 
     private static func checkPins(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
@@ -314,6 +315,42 @@ enum SelfCheck {
         state.setNote("First and second", at: note, was: "First")
         state.saveBeforeQuitting()
         check("a note in a pack is saved when Puddle quits", (try? String(contentsOfFile: note, encoding: .utf8)) == "First and second")
+    }
+
+    /// The question about one project stays open here, and the other project still gets its answer.
+    private static func checkAgents(_ check: (String, Bool) -> Void) throws {
+        guard let settings = UserDefaults(suiteName: "dev.btran.puddle.agents") else { return }
+        let box = try Sandbox(), mail = Mailbox(folder: box.root + "/Desk")
+        defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.agents") }
+        settings.set(["/known"], forKey: "allowedProjects")
+        let shot = try box.pond.keep(try box.make("Shot.png")), asked = Mutex<[String]>([]), isOpen = Mutex(true)
+        let state = AppState(pond: box.pond, settings: settings, notices: nil, scratch: Scratch(folder: box.root + "/Scratch"), source: box.desktop)
+        let agents = AgentDesk(state: state, settings: settings, box: mail) { project in
+            asked.withLock { $0.append(project) }
+            while isOpen.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(20)) }
+            return true
+        }
+        agents.openBox()
+        let answers = Mutex<[String: [String]]>([:])
+        func send(_ project: String) {
+            // As the command does it, which waits on a thread of its own.
+            Thread.detachNewThread {
+                let answer = try? mail.ask(.init(project: project, call: .latest(.any)), answeredWithin: 20)
+                answers.withLock { $0[project] = answer?.lines ?? [] }
+            }
+        }
+        func wait(_ isDone: () -> Bool) {
+            let end = Date(timeIntervalSinceNow: 20)
+            while !isDone(), Date.now < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+        }
+        send("/new")
+        wait { asked.withLock { !$0.isEmpty } }
+        send("/known")
+        wait { answers.withLock { $0["/known"] != nil } }
+        let during = answers.withLock { $0 }
+        isOpen.withLock { $0 = false }
+        wait { answers.withLock { $0.count == 2 } }
+        check("an agent gets its answer while Puddle asks about another", during == ["/known": [shot]] && answers.withLock { $0["/new"] } == [shot] && asked.withLock { $0 } == ["/new"])
     }
 
     private static func checkSteps(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {

@@ -40,7 +40,7 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   2 minutes. Its buttons and the timer still work, which hides it. → Start it with `RunLoop.main.perform` and wait for the answer. (`AgentDesk.ask`)
 - **An alert can be tried without showing it.** Give its window `alphaValue = 0` and the app the activation policy `.prohibited`. → Test questions like that, not on somebody's screen.
 - **An agent was told that Puddle is closed while it was open,** because Puddle took no new request until its question about another agent was answered. → Take a request the moment it comes, and answer
-  it when its turn comes. Nothing catches this: it needs two agents and a real question. (`AgentDesk.answerAll`)
+  it when its turn comes. (`AgentDesk.answerAll`) Even then an allowed agent waited up to 2 minutes for a question that wasn't about it. → Only requests of the project in question wait. (`Desk`, and "while Puddle asks about another" in the self-check)
 - **Agents waited 10 seconds for the newest capture** after many old ones had been moved in, because every request waited until all of them had been read. → Only a search waits for words. (`AgentCall.needsWords`)
 - **A command that the open Puddle doesn't know got no answer for 250 seconds.** The app had been replaced while the old one still ran, so a newer `puddle` talked to an older app. → `Mailbox.take` answers what it can't read.
   Requests were also served by their random names, not by when they came.

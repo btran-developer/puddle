@@ -87,6 +87,25 @@ import Testing
         #expect(answer == .init(problem: Mailbox.unknown))
     }
 
+    @Test func onlyTheProjectInQuestionWaits() {
+        func request(_ project: String, _ words: String = "") -> Mailbox.Request { .init(project: project, call: .notes(words)) }
+        var desk = Desk(), known: [String: Desk.Standing] = ["/yes": .allowed, "/no": .refused]
+        func rest() -> [Mailbox.Request] { var all: [Mailbox.Request] = []; while let next = desk.next() { all.append(next) }; return all }
+        #expect(desk.next() == nil && desk.question == nil)
+        let new = [request("/new", "1"), request("/new", "2")], other = request("/other"), yes = [request("/yes", "1"), request("/yes", "2")], no = request("/no")
+        desk.take([new[0], yes[0], other, no, new[1], yes[1]]) { known[$0] ?? .unknown }
+        #expect(rest() == [yes[0], no, yes[1]])
+        #expect(desk.question == "/new")
+        // The answer about one says nothing about another.
+        known["/new"] = .allowed
+        desk.settle("/new")
+        let late = request("/new", "3")
+        desk.take([late]) { known[$0] ?? .unknown }
+        #expect(rest() == new + [late] && desk.question == "/other")
+        desk.settle("/other")
+        #expect(rest() == [other] && desk.question == nil)
+    }
+
     @Test func onlyASearchWaitsForWords() {
         for call in [AgentCall.find("total"), .notes("total")] { #expect(call.needsWords, "\(call)") }
         for call in [AgentCall.latest(.any), .add("/a.png"), .addToPack("/a.png", note: nil), .addFix("/a.png", for: "/b.png", note: nil), .pack("bug"), .stills("bug"), .answer("bug"), .notes(" ")] {
