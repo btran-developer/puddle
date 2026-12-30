@@ -95,3 +95,5 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A dry run of Homebrew made a good command look broken.** `brew install --dry-run` never adds a tap or trusts an entry, so it refused what the real command does after one question. So the README got two extra commands that nobody needs.
   → Try an install for real, as somebody new: in a Homebrew cloned into a scratch folder, with a home and `--appdir` of its own. Install only: `brew uninstall` and `reinstall` follow `uninstall quit:`, which may close the Puddle in daily use, as it goes by the identifier.
 - **Check for Updates shows an error in a draft,** because the feed is there only after publishing. → Say so when somebody is asked to try a draft.
+- **The Mac check on GitHub can end without having run.** GitHub was short of Macs in late 2026, and cancelled the first one after 15 minutes: "The job was not acquired by Runner". That says nothing about the code.
+  → Read the check's message before looking for a fault, then run that job again. The second try got a Mac at once and took under 3 minutes.
