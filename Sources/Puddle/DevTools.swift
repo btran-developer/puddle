@@ -167,8 +167,8 @@ private func wait<Value>(for work: @escaping () async -> Value) -> Value {
 /// What the unit tests can't see: real extended attributes on a real Mac disk.
 enum SelfCheck {
     /// Vision answers on other threads, so the main one waits for it here.
-    private static func words(in path: String) -> String {
-        let done = DispatchSemaphore(value: 0), found = Mutex("")
+    private static func words(in path: String) -> String? {
+        let done = DispatchSemaphore(value: 0), found = Mutex<String?>(nil)
         Task.detached {
             let words = await Reader.words(in: URL(fileURLWithPath: path))
             found.withLock { $0 = words }
@@ -208,7 +208,9 @@ enum SelfCheck {
             try box.pond.letGo(kept, now: start)
             _ = try box.pond.tend(now: start + 6 * day)
             let sign = try box.make("sign.png", isMarked: false, text: "Payment declined")
-            check("reads the words in a picture", Search.matches("payment declined", name: "", text: words(in: sign)))
+            let broken = box.root + "/broken.png"
+            try Data("no picture".utf8).write(to: URL(fileURLWithPath: broken))
+            check("reads the words in a picture, and says when it can't", Search.matches("payment declined", name: "", text: words(in: sign)) && words(in: broken) == nil)
             let film = box.desktop + "/Screen Recording.mov"
             try Data([1]).write(to: URL(fileURLWithPath: film))
             check("a recording without the note is left alone", try box.pond.found(in: box.desktop, isMarked: isMarked).isEmpty)
@@ -277,15 +279,23 @@ enum SelfCheck {
         let inPack = try box.pond.add(try box.make("One.png", text: "Payment declined"), toPack: pack)
         let kept = try box.pond.keep(try box.make("Two.png", text: "Payment declined"))
         let keeper = Keeper(pond: box.pond, source: box.desktop), file = URL(fileURLWithPath: box.root + "/words.json")
-        func round(_ reader: Reader) -> (isWhole: Bool, words: [String: String]) {
+        func round(_ reader: Reader, now: Date = .now) -> (isWhole: Bool, words: [String: String]) {
             wait {
                 let look = await keeper.look(turnedOn: nil, isPaused: false, collecting: nil)
-                return (look.isWhole, await reader.read(look.captures, isWhole: look.isWhole) ?? [:])
+                return (look.isWhole, await reader.read(look.captures, isWhole: look.isWhole, now: now) ?? [:])
             }
         }
         func saved() -> Int { (((try? JSONSerialization.jsonObject(with: Data(contentsOf: file))) as? [String: Any])?["entries"] as? [Any])?.count ?? 0 }
-        let reader = Reader(file: file)
-        check("reads what is kept and what is in packs", round(reader).words.count == 2 && saved() == 2)
+        // The first one fails once. That must not be kept as a picture without words.
+        let tries = Mutex(0)
+        let reader = Reader(file: file) { picture in
+            if tries.withLock({ $0 += 1; return $0 == 1 }) { return nil }
+            return await Reader.words(in: picture)
+        }
+        let first = round(reader), isLeftOut = first.words.count == 2 && first.words.values.count { $0.isEmpty } == 1 && saved() == 1
+        let tooSoon = round(reader).words == first.words && tries.withLock { $0 } == 2
+        let second = round(reader, now: Date.now + 61)
+        check("reads what is kept and what is in packs, also one that failed at first", isLeftOut && tooSoon && second.words.values.allSatisfy { !$0.isEmpty } && saved() == 2)
         for (folder, name) in [(box.pond.kept, "Kept"), (pack, "a pack")] {
             chmod(folder, 0)
             let look = round(reader)

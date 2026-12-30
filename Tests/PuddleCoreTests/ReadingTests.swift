@@ -55,4 +55,24 @@ import Testing
         let print = Reading.Print(name: "a.png", size: 1, modified: Date(timeIntervalSinceReferenceDate: 803_000_000.123456789))
         #expect(try JSONDecoder().decode(Reading.Print.self, from: JSONEncoder().encode(print)) == print)
     }
+
+    @Test func whatCouldNotBeReadIsTriedAgain() {
+        let print = Reading.Print(name: "a.png", size: 1, modified: start), other = Reading.Print(name: "b.png", size: 1, modified: start)
+        var misses = Misses(), now = start
+        #expect(misses.isDue(print, now: now) && !misses.has(print))
+        // Soon at first, then less and less often, and never not at all.
+        for wait in [60.0, 600, 3600, 3600] {
+            misses.note(print, now: now)
+            #expect(misses.has(print) && !misses.isDue(print, now: now + wait - 1) && misses.isDue(print, now: now + wait), "\(wait)")
+            now += wait
+        }
+        #expect(misses.isDue(other, now: now))
+        misses.note(print, now: now)
+        #expect(misses.isDue(print, now: now - 1), "The clock was set back")
+        misses.note(other, now: now)
+        misses.forget(allBut: [other])
+        #expect(!misses.has(print) && misses.has(other))
+        misses.forget(other)
+        #expect(misses.isDue(other, now: now))
+    }
 }
