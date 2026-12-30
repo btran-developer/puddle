@@ -117,3 +117,5 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **"Your screen recording can't be saved" wasn't Puddle's.** In the log it came from macOS, at the recording after one whose preview had been dragged out of its corner. → Look in the log for who shows an error before changing Puddle.
 - **The Mac check on GitHub can end without having run.** GitHub was short of Macs in late 2026, and cancelled the first one after 15 minutes: "The job was not acquired by Runner". That says nothing about the code.
   → Read the check's message before looking for a fault, then run that job again. The second try got a Mac at once and took under 3 minutes.
+- **The times below the stills were hard to read in the light window.** `.secondary` is a see-through gray, and on `underPageBackgroundColor`, which is a middle gray there, little of it is left. In the dark window it looked fine.
+  → Words on that background take the ordinary text color. Look at a new window in light and dark.

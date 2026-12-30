@@ -110,7 +110,7 @@ private struct StillCell: View {
             .onDrag { NSItemProvider(contentsOf: URL(fileURLWithPath: still.path)) ?? NSItemProvider() }
             .help(isChosen ? "Click to leave this one out, or drag it into another app" : "Click to take this one, too")
             .accessibilityLabel("Still at \(still.clock)").accessibilityAddTraits(isChosen ? .isSelected : [])
-            Text(still.clock).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+            Text(still.clock).font(.callout).monospacedDigit()
         }
         .task(id: still.path) { picture = await Self.read(still.path) }
     }
