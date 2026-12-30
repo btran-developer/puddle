@@ -41,6 +41,9 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **An alert can be tried without showing it.** Give its window `alphaValue = 0` and the app the activation policy `.prohibited`. → Test questions like that, not on somebody's screen.
 - **An agent was told that Puddle is closed while it was open,** because Puddle took no new request until its question about another agent was answered. → Take a request the moment it comes, and answer
   it when its turn comes. Nothing catches this: it needs two agents and a real question. (`AgentDesk.answerAll`)
+- **Agents waited 10 seconds for the newest capture** after many old ones had been moved in, because every request waited until all of them had been read. → Only a search waits for words. (`AgentCall.needsWords`)
+- **A command that the open Puddle doesn't know got no answer for 250 seconds.** The app had been replaced while the old one still ran, so a newer `puddle` talked to an older app. → `Mailbox.take` answers what it can't read.
+  Requests were also served by their random names, not by when they came.
 - **A pull request on top of another merges into that one's branch, not into `main`.** After the first was merged, the next still pointed at its old branch. → Point the next one at `main` right away.
 - **GitHub can call a stacked pull request conflicted when it isn't.** After the ones below it were merged, it said "dirty" while git merged `main` without a conflict. → Merge `main` into the branch and push.
 - **A `hashValue` of `Data` says nothing about whether two pictures are the same.** It covers only the first bytes, so a test found that the menu bar label never changed, though it did. → Compare the data itself,
