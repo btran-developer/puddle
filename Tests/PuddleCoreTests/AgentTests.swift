@@ -53,6 +53,37 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: box.folder).isEmpty)
     }
 
+    @Test func whoAsksFirstIsAnsweredFirst() throws {
+        let box = Mailbox(folder: NSTemporaryDirectory() + "desk-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(atPath: box.folder) }
+        try box.open()
+        let asked = (0..<8).map { Mailbox.Request(project: "\($0)", call: .latest(.any)) }
+        for (request, number) in zip(asked, 0...) {
+            let file = box.folder + "/" + request.id.uuidString + ".request"
+            try JSONEncoder().encode(request).write(to: URL(fileURLWithPath: file))
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: Double(number) * 0.1 - 2)], ofItemAtPath: file)
+        }
+        #expect(box.take() == asked)
+    }
+
+    @Test func aNewerCommandIsToldAtOnce() throws {
+        let box = Mailbox(folder: NSTemporaryDirectory() + "desk-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(atPath: box.folder) }
+        try box.open()
+        let id = UUID().uuidString
+        try Data(#"{"id":"\#(id)","project":"/shop","call":{"somethingNew":{}}}"#.utf8).write(to: URL(fileURLWithPath: box.folder + "/\(id).request"))
+        #expect(box.take().isEmpty)
+        let answer = try JSONDecoder().decode(Mailbox.Answer.self, from: Data(contentsOf: URL(fileURLWithPath: box.folder + "/\(id).answer")))
+        #expect(answer == .init(problem: Mailbox.unknown))
+    }
+
+    @Test func onlyASearchWaitsForWords() {
+        for call in [AgentCall.find("total"), .notes("total")] { #expect(call.needsWords, "\(call)") }
+        for call in [AgentCall.latest(.any), .add("/a.png"), .addToPack("/a.png", note: nil), .addFix("/a.png", for: "/b.png", note: nil), .pack("bug"), .answer("bug"), .notes(" ")] {
+            #expect(!call.needsWords, "\(call)")
+        }
+    }
+
     @Test func saysWhenNobodyIsThere() throws {
         let box = Mailbox(folder: NSTemporaryDirectory() + "desk-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(atPath: box.folder) }

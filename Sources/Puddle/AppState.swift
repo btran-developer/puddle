@@ -73,12 +73,12 @@ final class AppState {
     }
 
     /// For agents: what is here once everything that was just taken has come in.
-    func settled() async -> [Capture] {
+    /// - Parameter needsWords: whether to wait for the words in new captures, too, or a search would miss them.
+    func settled(needsWords: Bool) async -> [Capture] {
         refresh()
         for _ in 0..<50 {
             try? await Task.sleep(for: .milliseconds(200))
-            // New captures count only once their words were read, too, or a search would miss them.
-            if !isLooking, !look.isWaiting, look.captures.allSatisfy({ $0.kind == .recording || words[$0.path] != nil }) { break }
+            if !isLooking, !look.isWaiting, !needsWords || look.captures.allSatisfy({ $0.kind == .recording || words[$0.path] != nil }) { break }
         }
         return look.captures
     }

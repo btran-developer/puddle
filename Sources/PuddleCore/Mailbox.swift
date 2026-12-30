@@ -85,18 +85,26 @@ public struct Mailbox: Sendable {
 
     // MARK: The app's side
 
-    /// Takes the requests that wait. Each is given out once.
+    /// What a `puddle` hears that is newer than the app that is open.
+    static let unknown = "the Puddle that is open doesn't know this command. It was probably updated: ask the user to quit Puddle and open it again"
+
+    /// Takes the requests that wait, in the order they were asked. Each is given out once.
     public func take() -> [Request] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
         for name in names where name.hasSuffix(".answer") { tidy(folder + "/" + name) }
-        return names.filter { $0.hasSuffix(".request") }.sorted().compactMap { name in
+        let asked = names.filter { $0.hasSuffix(".request") }.map { name in
+            (name: name, made: (try? FileManager.default.attributesOfItem(atPath: folder + "/" + name))?[.modificationDate] as? Date)
+        }
+        return asked.sorted { ($0.made ?? .distantPast, $0.name) < ($1.made ?? .distantPast, $1.name) }.compactMap { name, made in
             let path = folder + "/" + name
-            let made = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
             let data = FileManager.default.contents(atPath: path)
             guard unlink(path) == 0, let data else { return nil }
             // Whoever asked was stopped while Puddle was closed. Nobody waits for that answer.
             if let made, Date().timeIntervalSince(made) > Self.takenWithin * 2 { return nil }
-            return try? JSONDecoder().decode(Request.self, from: data)
+            if let request = try? JSONDecoder().decode(Request.self, from: data) { return request }
+            // Without an answer, whoever asked would wait for minutes. The name of the file says who.
+            if let id = UUID(uuidString: String(name.dropLast(".request".count))) { try? write(Answer(problem: Self.unknown), to: self.path(id, "answer")) }
+            return nil
         }
     }
 
