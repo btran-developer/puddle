@@ -24,6 +24,7 @@ final class AppState {
     @ObservationIgnored private let pinWindows = PinWindows()
     @ObservationIgnored private let compareWindows = CompareWindows()
     @ObservationIgnored private let reader: Reader
+    @ObservationIgnored private var index = Search.Index()
     @ObservationIgnored private let settings: UserDefaults
     @ObservationIgnored private let notices: Notices?
     @ObservationIgnored private var watches: [String: FolderWatch] = [:]
@@ -69,7 +70,7 @@ final class AppState {
     var greeting: String { turnedOn == nil ? Voice.hello : Voice.greeting(drying: drying.count, nearlyDry: nearlyDry, kept: kept.count) }
 
     func captures(kept isKept: Bool, matching query: String) -> [Capture] {
-        look.captures.filter { $0.isKept == isKept && $0.pack == nil && Search.matches(query, name: $0.name, text: words[$0.path]) }
+        index.matching(query, in: look.captures.filter { $0.isKept == isKept && $0.pack == nil }, texts: words)
     }
 
     /// For agents: what is here once everything that was just taken has come in.
@@ -119,6 +120,7 @@ final class AppState {
 
     private func show(_ new: Keeper.Look) {
         look = new
+        index.forget(allBut: new.captures)
         // Only when Puddle could really look, and didn't just begin with this pack.
         if new.sawPacks, let path = collectingPath, path == new.collecting, collecting == nil {
             setCollecting(nil)

@@ -16,27 +16,77 @@ public struct Reading: Codable, Equatable, Sendable {
         }
     }
 
-    private struct Entry: Codable, Equatable { let print: Print, text: String }
-    private var entries: [Entry] = []
+    private var texts: [Print: String] = [:]
 
     public init() {}
 
-    public func text(of print: Print) -> String? { entries.first { $0.print == print }?.text }
+    public func text(of print: Print) -> String? { texts[print] }
 
-    public mutating func note(_ text: String, for print: Print) {
-        entries.removeAll { $0.print == print }
-        entries.append(Entry(print: print, text: text))
-    }
+    public mutating func note(_ text: String, for print: Print) { texts[print] = text }
 
     /// Forgets the words of captures that are gone, so that nothing readable outlives its file.
-    public mutating func forget(allBut present: Set<Print>) { entries.removeAll { !present.contains($0.print) } }
+    public mutating func forget(allBut present: Set<Print>) {
+        // Mostly nothing is gone, and then there is nothing to copy.
+        for print in texts.keys.filter({ !present.contains($0) }) { texts[print] = nil }
+    }
+
+    // MARK: On the disk
+
+    /// A list there, as from the first version on, so that an older or newer Puddle can read it, too.
+    private struct Entry: Codable { let print: Print, text: String }
+    private enum CodingKeys: CodingKey { case entries }
+
+    public init(from decoder: any Decoder) throws {
+        let entries = try decoder.container(keyedBy: CodingKeys.self).decode([Entry].self, forKey: .entries)
+        texts = Dictionary(entries.map { ($0.print, $0.text) }) { $1 }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(texts.map(Entry.init), forKey: .entries)
+    }
 }
 
 public enum Search {
     /// Every word has to be somewhere in the name or the text, in any order. Case and accents don't matter.
     public static func matches(_ query: String, name: String, text: String?) -> Bool {
-        let there = fold(name + "\n" + (text ?? ""))
-        return fold(query).split(whereSeparator: \.isWhitespace).allSatisfy { there.contains($0) }
+        let words = words(query)
+        // Nothing typed is the usual case, and folding every text for it would be slow.
+        return words.isEmpty || has(words, in: fold(name + "\n" + (text ?? "")))
+    }
+
+    private static func words(_ query: String) -> [Substring] { fold(query).split(whereSeparator: \.isWhitespace) }
+    private static func has(_ words: [Substring], in folded: String) -> Bool { words.allSatisfy { folded.contains($0) } }
+
+    /// Searches many captures at each key. Folding their texts takes most of the time, so it keeps them folded.
+    public struct Index: Sendable {
+        private struct Entry { let text: String?, folded: String }
+        private var entries: [String: Entry] = [:]
+
+        public init() {}
+
+        var count: Int { entries.count }
+
+        /// The same ones as `Search.matches`, in their order.
+        /// - Parameter texts: the words in each capture, by path.
+        public mutating func matching(_ query: String, in captures: [Capture], texts: [String: String]) -> [Capture] {
+            let words = Search.words(query)
+            guard !words.isEmpty else { return captures }
+            return captures.filter { capture in
+                let text = texts[capture.path]
+                if let known = entries[capture.path], known.text == text { return Search.has(words, in: known.folded) }
+                let folded = Search.fold(capture.name + "\n" + (text ?? ""))
+                entries[capture.path] = Entry(text: text, folded: folded)
+                return Search.has(words, in: folded)
+            }
+        }
+
+        /// Forgets captures that are gone, so that nothing readable outlives its file.
+        public mutating func forget(allBut present: [Capture]) {
+            guard !entries.isEmpty else { return }
+            let paths = Set(present.map(\.path))
+            entries = entries.filter { paths.contains($0.key) }
+        }
     }
 
     private static func fold(_ text: String) -> String { text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil) }

@@ -44,6 +44,18 @@ import Testing
         }
     }
 
+    @Test func anEmptyFileDoesNotKeepPuddleLooking() {
+        var collector = Collector()
+        func look(_ size: Int64, at seconds: Double) -> Collector.Answer {
+            collector.look(at: [file("a.mov", size: size)], turnedOn: start, now: start.addingTimeInterval(seconds))
+        }
+        #expect(look(0, at: 0).isWaiting && look(0, at: 59).isWaiting)
+        #expect(!look(0, at: 60).isWaiting && !look(0, at: 900).isWaiting)
+        // It fills up after all.
+        #expect(look(10, at: 1800).isWaiting)
+        #expect(look(10, at: 1802).ready.count == 1)
+    }
+
     @Test func leavesOlderOnesUntilAsked() {
         var collector = Collector()
         let old = file("old.mov", made: after(days: -2))

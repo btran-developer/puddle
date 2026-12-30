@@ -21,6 +21,8 @@ public struct Found: Equatable, Sendable {
 public struct Collector: Sendable {
     /// A file has to stay as it is for this long, so that a recording isn't moved while it is still being written.
     public static let settling: TimeInterval = 2
+    /// An empty file that stays empty for this long is left to the ordinary looks, or Puddle would look every second for good.
+    static let patience: TimeInterval = 60
 
     private struct Sighting: Equatable { let size: Int64, modified: Date }
     private var last: [String: (sighting: Sighting, since: Date)] = [:]
@@ -44,7 +46,7 @@ public struct Collector: Sendable {
             let since = before?.sighting == sighting ? min(before!.since, now) : now
             if file.size > 0, before != nil, now.timeIntervalSince(since) >= Self.settling {
                 answer.ready.append(file)
-            } else {
+            } else if file.size > 0 || now.timeIntervalSince(since) < Self.patience {
                 answer.isWaiting = true
             }
             seen[file.path] = (sighting, since)

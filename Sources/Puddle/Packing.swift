@@ -7,7 +7,8 @@ extension AppState {
     var collecting: Pack? { look.packs.first { $0.path == collectingPath } }
 
     func packs(matching query: String) -> [Pack] {
-        look.packs.filter { pack in
+        if query.allSatisfy(\.isWhitespace) { return look.packs }
+        return look.packs.filter { pack in
             Search.matches(query, name: pack.name, text: pack.items.map { item in
                 switch item {
                 case .capture(let capture, let note): ([capture.name, note?.text ?? "", words[capture.path] ?? ""] + (capture.pins?.list.map(\.text) ?? [])).joined(separator: "\n")
