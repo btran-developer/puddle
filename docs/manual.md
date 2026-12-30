@@ -67,6 +67,8 @@ On a capture:
 
 A message with a triangle and a colored border is about something that went wrong. It stays until you press **OK**, or until what it is about is mended. Other messages go by themselves.
 
+After you keep, move or throw away something, press **Undo** at the bottom of the window, or Command-Z, to take it back. You have 10 seconds, until you do the next thing or quit Puddle. A capture gets back the days it had.
+
 **Open Folder** shows Puddle's folder in Finder.
 
 ## Keeping and clearing
@@ -76,6 +78,7 @@ A message with a triangle and a colored border is about something that went wron
 - After that it goes to the Trash. Puddle never deletes anything for good and never empties the Trash.
 - **Keep** stops the clock. **Put Back in the Puddle** starts it again, with 7 full days.
 
+What you throw away yourself disappears from the list at once and reaches the Trash 10 seconds later, so that **Undo** can bring it back.
 To get something back from the Trash, right-click it there and choose Put Back. What came from the puddle returns there with 7 full days. To have it stay for good, press **Keep** then, or drag it from the Trash into `Pictures/Puddle/Kept`.
 One that Puddle 0.1.1 or older cleared still has its days used up, so Put Back sends it to the Trash again: drag that one into `Kept`.
 
@@ -96,7 +99,7 @@ Type into **Search names and the text inside**. All the words have to be there, 
 2. Click a spot in the picture and write what is wrong there. Each note gets a number. Drag a number to move it, up to 50 on one picture.
 3. **Copy for an Agent**, and paste. Or tell an agent that knows Puddle: "Fix my notes in Puddle and show me the result."
 
-Notes save as you type and stay with the file. The picture itself isn't changed. Recordings can't have pins. In a pack's report the numbers are drawn into the picture.
+Notes save as you type and stay with the file. If you remove one by mistake, press **Undo** before you close its window. The picture itself isn't changed. Recordings can't have pins. In a pack's report the numbers are drawn into the picture.
 
 ## A recording as stills
 

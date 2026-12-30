@@ -38,14 +38,6 @@ extension AppState {
 
     // MARK: Changing
 
-    func add(_ capture: Capture, to pack: Pack) { change([capture.path]) { try $0.add($1, toPack: pack.path) } }
-    func takeOut(_ capture: Capture) { letGo(capture) }
-    func discardFromPack(_ path: String) { change([path]) { try $0.discardFromPack($1) } }
-    func discardPack(_ pack: Pack) {
-        if collectingPath == pack.path { finishPack() }
-        change([pack.path]) { try $0.discardPack($1) }
-    }
-
     func addNote(_ text: String, to pack: Pack) { change([pack.path]) { try $0.addNote(text, toPack: $1) } }
 
     /// For agents: only into the pack that is being collected.

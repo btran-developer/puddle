@@ -6,7 +6,13 @@ import SwiftUI
 
 @Observable
 final class AppState {
-    private(set) var look = Keeper.Look()
+    /// What is there, without what is on its way to the Trash.
+    var look: Keeper.Look { onItsWay.isEmpty ? found : found.without(onItsWay) }
+    private var found = Keeper.Look()
+    /// The last thing somebody did, while it can be taken back.
+    private(set) var undoable: Undoable?
+    /// Paths that look gone already. A few at most: the one that can be taken back, and one that is just going.
+    private var onItsWay: Set<String> = []
     /// What came of the last thing somebody did, when that needs words.
     private(set) var message: Message?
     /// The path of the capture that was just copied, for a moment.
@@ -37,6 +43,7 @@ final class AppState {
     @ObservationIgnored private var soon: Task<Void, Never>?
     @ObservationIgnored private var secondLook: Task<Void, Never>?
     @ObservationIgnored private var messageGoes: Task<Void, Never>?
+    @ObservationIgnored private var undoableGoes: Task<Void, Never>?
     private struct UnsavedNote { let id = UUID(), text: String, path: String, was: String? }
     /// Notes in packs that are on their way to the disk, in order.
     @ObservationIgnored private var unsavedNotes: [UnsavedNote] = []
@@ -124,7 +131,7 @@ final class AppState {
     }
 
     private func show(_ new: Keeper.Look) {
-        look = new
+        found = new
         index.forget(allBut: new.captures)
         // Only when Puddle could really look, and didn't just begin with this pack.
         if new.sawPacks, let path = collectingPath, path == new.collecting, collecting == nil {
@@ -143,20 +150,21 @@ final class AppState {
     }
 
     private func readWords() {
-        let captures = look.captures, isWhole = look.isWhole
+        // Also what is on its way to the Trash, because it can still come back.
+        let captures = found.captures, isWhole = found.isWhole
         Task {
             if isWhole { await scratch.forget(allBut: captures) }
             guard let words = await reader.read(captures, isWhole: isWhole) else { return }
             self.words = words
             // Something came while it was reading.
-            if look.captures.map(\.path) != captures.map(\.path) { readWords() }
+            if found.captures.map(\.path) != captures.map(\.path) { readWords() }
         }
     }
 
     /// For pictures: shows these without looking anywhere.
     func showSample(_ captures: [Capture], packs: [Pack] = [], words: [String: String]) {
         self.words = words
-        look = Keeper.Look(captures: captures, packs: packs, source: "/Desktop")
+        found = Keeper.Look(captures: captures, packs: packs, source: "/Desktop")
         collectingPath = packs.first?.path
         isPaused = false
     }
@@ -207,15 +215,49 @@ final class AppState {
         refresh()
     }
 
-    func keep(_ capture: Capture) { change([capture.path]) { try $0.keep($1) } }
-    func letGo(_ capture: Capture) { change([capture.path]) { try $0.letGo($1, now: .now) } }
-    func discard(_ capture: Capture) { change([capture.path]) { try $0.discard($1) } }
     func tidy() { change(look.older) { try $0.add($1, now: .now) } }
 
     func change(_ paths: [String], _ change: @escaping @Sendable (Pond, String) throws -> Void) {
         Task {
             tellProblem(await keeper.change(paths, change))
             refresh()
+        }
+    }
+
+    // MARK: Taking back
+
+    /// One at a time, so the one before can't be taken back any more.
+    func offer(_ new: Undoable) {
+        finishUndoable()
+        undoable = new
+        if case .trash(let path, _, _) = new.kind { onItsWay.insert(path) }
+        AccessibilityNotification.Announcement(new.text).post()
+        undoableGoes = Task {
+            try? await Task.sleep(for: .seconds(Undoable.seconds))
+            if !Task.isCancelled { finishUndoable() }
+        }
+    }
+
+    /// The last thing somebody did, which then doesn't happen any more.
+    func takeUndoable() -> Undoable? {
+        undoableGoes?.cancel()
+        defer { undoable = nil }
+        if case .trash(let path, _, _) = undoable?.kind { onItsWay.remove(path) }
+        return undoable
+    }
+
+    /// From here on it can't be taken back.
+    private func finishUndoable() {
+        undoableGoes?.cancel()
+        guard let last = undoable else { return }
+        undoable = nil
+        guard case .trash(let path, _, let change) = last.kind else { return }
+        Task {
+            // Somebody may have moved it meanwhile, and then it stays there.
+            if FileManager.default.fileExists(atPath: path), let problem = await keeper.change([path], change) { tellProblem(problem) }
+            // Only once the list knows that it is gone, or it would show up for a moment.
+            show(await keeper.look(turnedOn: turnedOn, isPaused: isPaused, collecting: collectingPath))
+            onItsWay.remove(path)
         }
     }
 
@@ -290,6 +332,9 @@ final class AppState {
         // One that `keeper` wrote meanwhile is refused here, because the note no longer says what it did before.
         for note in unsavedNotes { try? pond.setNote(note.text, at: note.path, was: note.was) }
         unsavedNotes = []
+        // Somebody threw these away, and there is nobody left to take it back.
+        if case .trash(let path, _, let change) = undoable?.kind, FileManager.default.fileExists(atPath: path) { try? change(pond, path) }
+        undoable = nil
     }
 
     func setNote(_ text: String, at path: String, was: String?) {

@@ -92,6 +92,13 @@ actor Keeper {
         var problems: [String] = []
         /// macOS doesn't let Puddle read the folder that captures are saved in.
         var isLockedOut = false
+
+        func without(_ paths: Set<String>) -> Look {
+            var look = self
+            look.captures.removeAll { capture in paths.contains { capture.path == $0 || capture.path.hasPrefix($0 + "/") } }
+            look.packs = packs.filter { !paths.contains($0.path) }.map { $0.without(paths) }
+            return look
+        }
     }
 
     private let pond: Pond
@@ -167,6 +174,11 @@ actor Keeper {
     func addFix(_ path: String, for before: String, note: String?) throws -> String { try pond.addFix(path, for: before, note: note, now: Date()) }
 
     func startPack(_ name: String) throws -> String { try pond.startPack(name) }
+
+    /// Returns what went wrong, or how to take it back.
+    func moving(_ path: String, _ change: @Sendable (Pond, String) throws -> String) -> (move: Move?, problem: String?) {
+        do { return (try pond.moving(path, change), nil) } catch { return (nil, "\((path as NSString).lastPathComponent): \(error.localizedDescription)") }
+    }
 
     /// Runs one change after another. Returns what went wrong.
     func change(_ paths: [String], _ change: @Sendable (Pond, String) throws -> Void) -> String? {
