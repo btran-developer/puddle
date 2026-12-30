@@ -16,6 +16,7 @@ Native Swift 6, macOS 26 or later, SwiftPM. One third-party dependency: Sparkle,
 - **Move only captures** that `CaptureSign.made` recognises, and older ones only when somebody asks.
 - **Don't change macOS settings**, such as where it saves captures.
 - **Keep test versions inside this folder.** `scripts/build.sh --name idea` puts one in `dist/idea`. Never put a build, picture or note beside this folder: other projects live there.
+- **How it feels to use:** `docs/ux.md` has ten principles for whatever a person sees or does. Read them before you design something, and when one can't be followed, say which and why in the pull request.
 - **Look:** the window is plain, so that captures are the most colorful thing in it. The frog and the water live in `PondView` and the menu bar icon, follow `Scenery`, never move by themselves,
   and never say more than the words beside them.
 - **The manual** is `docs/manual.md`, for people and for agents, who get it from `puddle manual`. Whatever changes what a person can see or do changes it in the same pull request, also its list of what Puddle doesn't do.
