@@ -10,6 +10,8 @@ struct PanelView: View {
     @State private var tab: Tab
     @State private var openedPack: String?
     @State private var query: String
+    /// Asked at the start, because without it catching ends when the Mac restarts, and nobody notices.
+    @State private var opensAtLogin = true
 
     init(state: AppState, agents: AgentDesk? = nil, query: String = "", tab: Tab = .puddle, openedPack: String? = nil) {
         self.state = state
@@ -24,18 +26,23 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            if let message = state.message { Notice(text: message, button: "OK") { state.say(nil) } }
+            if let message = state.message { Notice(text: message.text, button: "OK", isProblem: message.isProblem) { state.say(nil) } }
             if let version = updates.ready { Notice(text: "Puddle \(version) is here.", button: "Restart Puddle") { updates.restart() } }
-            if let answer = updates.answer { Notice(text: answer.text, button: answer.isOver ? "OK" : nil) { updates.forgetAnswer() } }
+            if let answer = updates.answer { Notice(text: answer.text, button: answer.isOver ? "OK" : nil, isProblem: answer.isProblem) { updates.forgetAnswer() } }
             if state.turnedOn == nil { welcome } else { list }
             if let last = agents?.last {
                 Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.horizontal, 14).padding(.bottom, 8).help(last)
             }
             Divider()
+            if let last = state.undoable {
+                UndoLine(text: last.text) { state.undo() }.padding(.horizontal, 12).padding(.vertical, 8)
+                Divider()
+            }
             footer
         }
         .frame(width: 360)
         .background(TipsAlways())
+        .onChange(of: state.warningClicks, initial: true) { if state.warningClicks > 0 { (tab, query) = (.puddle, "") } }
     }
 
     private var header: some View {
@@ -57,16 +64,23 @@ struct PanelView: View {
                 .foregroundStyle(.secondary)
             Text("They live in Pictures, in a folder called Puddle. What is already in \(state.sourceName) stays there until you say so.")
                 .foregroundStyle(.secondary)
-            Button("Start Catching") { state.turnOn() }.buttonStyle(.borderedProminent).tint(Look.frog)
+            Text("Puddle is the frog in the menu bar. Can't see it there? Open Puddle again, and this window comes back.")
+                .foregroundStyle(.secondary)
+            Toggle("Open at Login", isOn: $opensAtLogin).help("Without it, Puddle catches nothing after a restart until you open it")
+            Button("Start Catching") {
+                state.turnOn()
+                if opensAtLogin != state.startsAtLogin { state.setStartsAtLogin(opensAtLogin) }
+            }
+            .buttonStyle(.borderedProminent).tint(Look.frog)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding([.horizontal, .bottom], 14)
     }
 
     @ViewBuilder private var list: some View {
-        ForEach(state.look.problems, id: \.self) { Notice(text: $0, button: nil) {} }
+        ForEach(state.look.problems, id: \.self) { Notice(text: $0, button: nil, isProblem: true) {} }
         if state.look.isLockedOut {
-            Notice(text: "macOS doesn't let Puddle read \(state.sourceName), so new captures stay there.", button: "Open Settings") { state.openPrivacy() }
+            Notice(text: "macOS doesn't let Puddle read \(state.sourceName), so new captures stay there.", button: "Open Settings", isProblem: true) { state.openPrivacy() }
         }
         if !state.look.older.isEmpty {
             Notice(text: Voice.tidy(state.look.older.count, folder: state.sourceName), button: "Move into Puddle") { state.tidy() }
@@ -93,16 +107,36 @@ struct PanelView: View {
     }
 
     @ViewBuilder private var captureList: some View {
-        let captures = state.captures(kept: tab == .kept, matching: query)
+        let captures = state.captures(kept: tab == .kept, matching: query), now = Date.now
+        // What goes first comes first. A search has its own order.
+        let soon = isSearching || tab == .kept ? [] : captures.filter { $0.isOnLastDay(now: now) }
+        let others = soon.isEmpty ? captures : captures.filter { !$0.isOnLastDay(now: now) }
         if captures.isEmpty {
             Text(isSearching ? nothingFound : tab == .kept ? "Captures you keep show up here." : "New captures show up here.")
                 .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
         } else {
             ScrollView {
-                LazyVStack(spacing: 2) { ForEach(captures) { Row(capture: $0, state: state, query: isSearching ? query : "") } }.padding(.horizontal, 6).padding(.bottom, 6)
+                LazyVStack(spacing: 2) {
+                    if !soon.isEmpty {
+                        title(soon.count == 1 ? "Goes to the Trash within a day" : "Go to the Trash within a day")
+                        rows(soon)
+                        if !others.isEmpty { title("Later") }
+                    }
+                    rows(others)
+                }
+                .padding(.horizontal, 6).padding(.bottom, 6)
             }
-            .frame(height: min(CGFloat(captures.count) * 58 + 6, 420))
+            .frame(height: min(CGFloat(captures.count) * 58 + CGFloat(soon.isEmpty ? 0 : others.isEmpty ? 1 : 2) * 24 + 6, 420))
         }
+    }
+
+    private func rows(_ captures: [Capture]) -> some View {
+        ForEach(captures) { Row(capture: $0, state: state, query: isSearching ? query : "") }
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text).font(.caption).fontWeight(.semibold).foregroundStyle(.secondary).padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 22, maxHeight: 22, alignment: .leading).accessibilityAddTraits(.isHeader)
     }
 
     private var nothingFound: String {
@@ -175,16 +209,20 @@ struct TipsAlways: NSViewRepresentable {
 struct Notice: View {
     let text: String
     let button: String?
+    /// Something is wrong: a sign and a border, so that it doesn't pass for good news. Never the color alone.
+    var isProblem = false
     let action: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
+            if isProblem { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Look.warm).accessibilityLabel("Problem") }
             Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if let button { Button(button, action: action).controlSize(.small) }
         }
         .padding(8)
-        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 8))
+        .background(isProblem ? AnyShapeStyle(Look.warm.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.6)), in: .rect(cornerRadius: 8))
+        .overlay { if isProblem { RoundedRectangle(cornerRadius: 8).strokeBorder(Look.warm.opacity(0.6)) } }
         .padding(.horizontal, 12).padding(.bottom, 8)
     }
 }
@@ -200,12 +238,16 @@ private struct Row: View {
         capture.hasDefaultName ? capture.taken.formatted(.dateTime.month(.abbreviated).day().hour().minute().second()) : capture.name
     }
 
+    private var isCopied: Bool { state.copied == capture.path }
+
     var body: some View {
         HStack(spacing: 10) {
             Thumbnail(capture: capture)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).lineLimit(1).truncationMode(.middle).help(capture.name)
-                if let line = Search.line(query, in: state.words[capture.path]) {
+                if isCopied {
+                    Text("Copied").font(.caption)
+                } else if let line = Search.line(query, in: state.words[capture.path]) {
                     Text("“\(line)”").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail).help(line)
                 } else { HStack(spacing: 6) {
                     if let days = capture.daysLeft(now: .now) {
@@ -233,9 +275,9 @@ private struct Row: View {
                     .buttonStyle(.borderless).help("Turn this recording into stills").accessibilityLabel("Stills from \(capture.name)")
                     .opacity(isHovered ? 1 : 0.35)
             }
-            Button { state.copy(capture) } label: { Image(systemName: "doc.on.doc") }
+            Button { state.copy(capture) } label: { Image(systemName: isCopied ? "checkmark" : "doc.on.doc").frame(width: 16) }
                 .buttonStyle(.borderless).help(capture.kind == .screenshot ? "Copy this screenshot" : "Copy this recording").accessibilityLabel("Copy \(capture.name)")
-                .opacity(isHovered ? 1 : 0.35)
+                .opacity(isHovered || isCopied ? 1 : 0.35)
             if !capture.isKept { Button("Keep") { state.keep(capture) }.controlSize(.small).accessibilityLabel("Keep \(capture.name)") }
         }
         .padding(6).frame(height: 56)

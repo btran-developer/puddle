@@ -250,10 +250,11 @@ enum SelfCheck {
             try checkSteps(box, check)
             try checkWords(check)
             try checkQuitting(check)
+            try checkUndoing(check)
             try checkAgents(check)
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 37
+        return failed == 0 && passed == 40
     }
 
     private static func checkPins(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
@@ -348,6 +349,25 @@ enum SelfCheck {
         check("a note in a pack is saved when Puddle quits", (try? String(contentsOfFile: note, encoding: .utf8)) == "First and second")
     }
 
+    private static func checkUndoing(_ check: (String, Bool) -> Void) throws {
+        guard let settings = UserDefaults(suiteName: "dev.btran.puddle.undo") else { return }
+        let box = try Sandbox()
+        defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.undo") }
+        let shot = try box.pond.add(try box.make("Shot.png"), now: Date(timeIntervalSinceNow: -5 * Drying.day)), before = FileStamps().stamp(of: shot)
+        let move = try box.pond.moving(shot) { try $0.keep($1) }
+        check("taking back Keep brings the days back", try box.pond.undo(move) == shot && before != nil && FileStamps().stamp(of: shot) == before)
+        let state = AppState(pond: box.pond, settings: settings, notices: nil, scratch: Scratch(folder: box.root + "/Scratch"), source: box.desktop)
+        state.showSample(try box.pond.look(now: .now), words: [:])
+        guard let capture = state.look.captures.first else { return }
+        state.discard(capture)
+        let isHidden = state.look.captures.isEmpty && FileManager.default.fileExists(atPath: shot)
+        state.undo()
+        check("one on its way to the Trash comes back", isHidden && state.look.captures == [capture] && FileManager.default.fileExists(atPath: shot))
+        state.discard(capture)
+        state.saveBeforeQuitting()
+        check("and goes there when Puddle quits", !FileManager.default.fileExists(atPath: shot) && FileManager.default.fileExists(atPath: box.root + "/Bin/Shot.png"))
+    }
+
     /// The question about one project stays open here, and the other project still gets its answer.
     private static func checkAgents(_ check: (String, Bool) -> Void) throws {
         guard let settings = UserDefaults(suiteName: "dev.btran.puddle.agents") else { return }
@@ -434,7 +454,7 @@ enum Picture {
     enum Packs { case none, list, inside }
 
     /// The window for pinning notes, with a picture of Puddle's own window in it.
-    static func pins(to path: String, isDark: Bool) -> Bool {
+    static func pins(to path: String, isDark: Bool, undo: Bool = false) -> Bool {
         NSApplication.shared.setActivationPolicy(.prohibited)
         guard let box = try? Sandbox(), let settings = UserDefaults(suiteName: "dev.btran.puddle.picture") else { return false }
         defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.picture") }
@@ -447,11 +467,12 @@ enum Picture {
         let state = AppState(pond: box.pond, settings: settings, notices: nil)
         print(wait { await state.pinText(of: capture) })
         let board = PinBoard(capture, state: state, image: Marks.small(capture.url, side: 2000))
+        if undo, let last = board.pins.last { board.remove(last.id) }
         return draw(PinView(board: board), size: PinWindows.size(for: size, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
     }
 
     /// The window for comparing, with Puddle's own window as the picture: light before, and dark after. Both have the same size, or they would be shown side by side.
-    static func compare(to path: String, isDark: Bool) -> Bool {
+    static func compare(to path: String, isDark: Bool, results: Bool = false) -> Bool {
         guard let box = try? Sandbox() else { return false }
         defer { box.remove() }
         let before = box.pond.captures + "/Too bright at night.png", proof = box.desktop + "/fixed.png"
@@ -461,7 +482,7 @@ enum Picture {
         else { return false }
         print(fix.lines().joined(separator: "\n"))
         let old = Marks.small(fix.before.url, side: 2000), new = Marks.small(fix.after.url, side: 2000)
-        return draw(CompareView(fix: fix, before: old, after: new) { _ in }, size: CompareWindows.size(for: new, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
+        return draw(CompareView(fix: fix, before: old, after: new, answer: { _ in nil }, said: results ? .init(text: "Both pictures are kept.") : nil), size: CompareWindows.size(for: new, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
     }
 
     /// The window with the stills of a made-up recording.
@@ -474,6 +495,25 @@ enum Picture {
         let steps = wait { await scratch.steps(of: recording) }
         print(recording.stepText(steps))
         return draw(StillsView(board: StillsBoard(recording, stills: steps), scratch: scratch), size: StillsWindows.size, isDark: isDark, to: path)
+    }
+
+    /// The icon in the menu bar with each of its signs, three times as large.
+    static func menuBar(to path: String, isDark: Bool) -> Bool {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        let kinds: [(String, Detour?)] = [("As usual", nil), ("Paused", .paused), ("macOS blocks the folder", .blocked), ("Collecting in a pack", .collecting)]
+        let icons = HStack(alignment: .top, spacing: 28) {
+            ForEach(kinds, id: \.0) { words, detour in
+                let image = MenuBarFrog.image(water: 0.7, detour: detour)
+                VStack(spacing: 10) {
+                    Image(nsImage: image).renderingMode(.template).resizable().frame(width: image.size.width * 3, height: image.size.height * 3)
+                    Image(nsImage: image).renderingMode(.template)
+                    Text(words).font(.callout)
+                }
+                .frame(width: 160)
+            }
+        }
+        .padding(24)
+        return draw(icons, size: nil, isDark: isDark, to: path)
     }
 
     /// The made-up recording itself, to try things with.
@@ -499,7 +539,7 @@ enum Picture {
         }
     }
 
-    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, update: Bool = false, latest: Bool = false, recording: Bool = false, packs: Packs, query: String) -> Bool {
+    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, update: Bool = false, latest: Bool = false, recording: Bool = false, results: Bool = false, undo: Bool = false, packs: Packs, query: String) -> Bool {
         if update { Updates.shared.pretend("0.2.0") }
         if latest { Updates.shared.pretend(.latest("0.2.0")) }
         NSApplication.shared.setActivationPolicy(.prohibited)
@@ -526,6 +566,11 @@ enum Picture {
         let shownPacks = (try? box.pond.lookAtPacks()) ?? []
         let captures = ((try? box.pond.look(now: .now)) ?? []) + shownPacks.flatMap(\.captures)
         state.showSample(captures, packs: shownPacks, words: Dictionary(uniqueKeysWithValues: captures.map { ($0.path, $0.hasDefaultName ? "Settings" : "Checkout\nPayment declined. Try another card.") }))
+        if results, let first = state.look.captures.first {
+            Task { await state.showCopied(first, seconds: 60) }
+            state.tellProblem("Could not copy “Checkout error.png”. Puddle can't read the file.")
+        }
+        if undo, let one = state.look.captures.dropFirst().first { state.discard(one) }
         return draw(PanelView(state: state, query: query, tab: packs == .none ? .puddle : .packs, openedPack: packs == .inside ? shownPacks.first?.path : nil), size: nil, isDark: isDark, to: path)
     }
 
