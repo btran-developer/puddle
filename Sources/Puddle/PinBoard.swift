@@ -47,8 +47,8 @@ final class PinBoard {
         hold = FileHold(capture.path)
     }
 
-    /// Where the picture is now.
-    var path: String? { hold?.path }
+    /// Where the picture is now, as Puddle names it. macOS answers without the links on the way there.
+    var path: String? { hold?.path.map(state.pond.own) }
 
     func load() async {
         guard image == nil else { return }
@@ -107,20 +107,20 @@ final class PinBoard {
 
     func save() async {
         soon?.cancel()
-        problem = await state.savePins(pins, on: hold?.path ?? capture.path)
+        problem = await state.savePins(pins, on: path ?? capture.path)
     }
 
     /// When Puddle quits, and nothing waits for a task any more.
     func saveNow() {
         soon?.cancel()
-        try? state.pond.setPins(pins, on: hold?.path ?? capture.path, now: .now)
+        try? state.pond.setPins(pins, on: path ?? capture.path, now: .now)
     }
 
     var canCopy: Bool { pins.contains { !$0.plain.isEmpty } }
 
     func copyForAgent() async {
         await save()
-        guard problem == nil, let text = await state.pinText(at: hold?.path ?? capture.path, pins: pins) else { return }
+        guard problem == nil, let text = await state.pinText(at: path ?? capture.path, pins: pins) else { return }
         NSPasteboard.general.clearContents()
         isCopied = NSPasteboard.general.setString(text, forType: .string)
     }

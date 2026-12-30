@@ -85,9 +85,10 @@ extension Pond {
     /// For agents: a copy of a picture that shows the fix. It goes where the first one is, but never among the kept ones, since only a person keeps something.
     @discardableResult
     public func addFix(_ path: String, for before: String, note: String?, now: Date) throws -> String {
-        guard before.hasPrefix(root + "/"), CaptureSign.kind(name: before) == .screenshot, FileManager.default.fileExists(atPath: before) else { throw FixProblem.noBefore }
+        let asked = own(before)
+        guard asked.hasPrefix(root + "/"), CaptureSign.kind(name: asked) == .screenshot, FileManager.default.fileExists(atPath: asked) else { throw FixProblem.noBefore }
         guard CaptureSign.kind(name: path) == .screenshot else { throw CocoaError(.fileReadUnsupportedScheme) }
-        let before = try original(of: before, now: now), first = tie(of: before) ?? Tie()
+        let before = try original(of: asked, now: now), first = tie(of: before) ?? Tie()
         try set(first, on: before)
         let folder = (before as NSString).deletingLastPathComponent
         let new = folder.hasPrefix(packs + "/") ? try addCopy(of: path, toPack: folder, note: nil) : try addCopy(of: path, now: now)

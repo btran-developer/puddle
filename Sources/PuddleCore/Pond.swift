@@ -32,6 +32,25 @@ public struct Pond: Sendable {
         self.trash = trash
     }
 
+    /// The same place as Puddle names it, below `root`. macOS and agents can name it another way when a folder on the way is a link, such as Pictures on another disk.
+    /// A path from somewhere else stays as it is.
+    public func own(_ path: String) -> String {
+        if path == root || path.hasPrefix(root + "/") { return path }
+        // The longest first, because each of these can be a link, too.
+        for folder in [captures, kept, packs, root] {
+            guard let real = Self.real(folder) else { continue }
+            if path == real || path.hasPrefix(real + "/") { return folder + path.dropFirst(real.count) }
+        }
+        return path
+    }
+
+    /// Without links. Not `resolvingSymlinksInPath`, which leaves out /private, while macOS names an open file with it.
+    private static func real(_ path: String) -> String? {
+        var bytes = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
+        guard realpath(path, &bytes) != nil else { return nil }
+        return String(decoding: bytes.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+    }
+
     public var captures: String { root + "/Captures" }
     public var kept: String { root + "/Kept" }
 
@@ -81,7 +100,8 @@ public struct Pond: Sendable {
 
     /// Captures that macOS saved in a folder. One that was dragged out of the puddle is there on purpose, so it is not caught again.
     public func found(in folder: String, isMarked: (_ path: String) -> Bool) throws -> [Found] {
-        guard folder != captures, folder != kept, folder != packs, !folder.hasPrefix(packs + "/") else { return [] }
+        let own = own(folder)
+        guard own != captures, own != kept, own != packs, !own.hasPrefix(packs + "/") else { return [] }
         return try Self.files(in: folder) { path in
             let name = (path as NSString).lastPathComponent
             guard let kind = CaptureSign.made(name: name, isMarked: isMarked(path)) else { return nil }

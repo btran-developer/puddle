@@ -45,6 +45,39 @@ import Testing
         #expect(throws: Pond.PinProblem.notWritten) { try world.pond.setPins(pins, on: caught, now: start) }
     }
 
+    /// Such as Pictures on another disk. macOS names an open file without the links on the way there.
+    @Test(arguments: ["the folder around it", "Puddle", "Puddle/Captures"]) func areSavedBehindALink(_ link: String) throws {
+        let world = try World(), files = FileManager.default
+        defer { world.remove() }
+        // The real one, in case the temporary folder is behind a link itself.
+        let real = try #require(realpath(world.root, nil).map { String(cString: $0) })
+        var pond = world.pond
+        if link == "the folder around it" {
+            try files.createSymbolicLink(atPath: world.root + "/Pictures", withDestinationPath: world.root)
+            pond = Pond(root: world.root + "/Pictures/Puddle", stamps: world.notes, trash: Bin(folder: world.bin))
+        } else {
+            try files.moveItem(atPath: world.root + "/" + link, toPath: world.root + "/Disk")
+            try files.createSymbolicLink(atPath: world.root + "/" + link, withDestinationPath: world.root + "/Disk")
+        }
+        let caught = try pond.add(try world.make("a.png", in: world.desktop), now: start)
+        let named = switch link {
+        case "Puddle": real + "/Disk/Captures/a.png"
+        case "Puddle/Captures": real + "/Disk/a.png"
+        default: real + "/Puddle/Captures/a.png"
+        }
+        #expect(named != caught && files.fileExists(atPath: named) && pond.own(named) == caught && pond.own(caught) == caught)
+        try pond.setPins([Pin(x: 0, y: 0, text: "x")], on: named, now: start)
+        #expect(try pond.look(now: start)[0].pins?.list.map(\.text) == ["x"])
+        // An agent may have been given that name, or worked it out.
+        let fix = try pond.addFix(try world.make("b.png", in: world.desktop), for: named, note: nil, now: start)
+        #expect(Fix.all(in: try pond.look(now: start)).map(\.before.path) == [caught] && fix.hasPrefix(pond.captures))
+        #expect(try pond.found(in: (named as NSString).deletingLastPathComponent) { _ in true }.isEmpty)
+        // Beside it is still outside.
+        let outside = try world.make("c.png", in: world.desktop)
+        #expect(pond.own(outside) == outside && pond.own(real + "/Puddle2/a.png") == real + "/Puddle2/a.png")
+        #expect(throws: Pond.PinProblem.gone) { try pond.setPins([Pin(x: 0, y: 0, text: "x")], on: outside, now: start) }
+    }
+
     @Test func onlyAChangeMakesThemNewer() throws {
         let world = try World()
         defer { world.remove() }

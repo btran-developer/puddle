@@ -98,6 +98,7 @@ extension Pond {
 
     /// - Parameter pins: all of them. Those that say nothing are left out.
     public func setPins(_ pins: [Pin], on path: String, now: Date) throws {
+        let path = own(path)
         guard path.hasPrefix(root + "/"), FileManager.default.fileExists(atPath: path) else { throw PinProblem.gone }
         let new = Pins(pins, changed: now), old = self.pins(of: path)
         // The same ones again must not make them the newest.

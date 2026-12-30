@@ -65,8 +65,9 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   the second, and try the first again after a minute, 10 minutes, and then every hour. (`Misses`) What an older Puddle kept as empty can't be told apart, and stays as it is.
 - **The last half second of typing was lost at Quit,** because notes are saved by a task that waits for a pause, and no task runs any more once an app quits. `applicationShouldTerminate` with `terminateLater` was left out on purpose:
   an update can ask for the quit from inside the main queue, and then the answer might never come. That is a guess. → `AppState.saveBeforeQuitting` writes at once, without a task. New fields that save by themselves have to listen for `lastCall`.
-- **The self-check couldn't save a pin, though the app can.** macOS's temporary folder is a link, `/var` to `/private/var`. `FileHold` answers with the real path, and `Pond.setPins` refuses what isn't below its root.
-  → `Sandbox` takes the real path of that folder.
+- **No pin could be saved with Puddle's folder behind a link,** such as Pictures on another disk. `FileHold` answers with the real path, and `Pond.setPins` refuses what isn't below its root. The self-check showed it first, because macOS's
+  temporary folder is a link, `/var` to `/private/var`, and at first only the check was changed. → A path that comes from macOS or an agent goes through `Pond.own`. `Sandbox` is behind that link on purpose now.
+  When a check fails for a reason that a person's Mac could have, too, mend the app and not the check.
 - **The keyboard didn't follow to a new pin** when the one before was still empty. Removing one field and adding another at the same moment left neither with the keyboard, and what was typed was lost.
   Why SwiftUI does that is a guess. → The empty pin goes to the new spot instead. (`PinBoard.add`)
 - **`contentMinSize` did nothing** on a window that holds an `NSHostingView`: the view put its own there, 303 by 150, and with `sizingOptions = []` even 0 by 0. → Give the SwiftUI view a `.frame(minWidth:minHeight:)`.
