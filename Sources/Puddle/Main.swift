@@ -27,6 +27,7 @@ enum Main {
 }
 
 struct PuddleApp: App {
+    @NSApplicationDelegateAdaptor(Doorman.self) private var doorman
     @State private var state: AppState
     @State private var agents: AgentDesk
 
@@ -34,6 +35,7 @@ struct PuddleApp: App {
         let state = AppState.real(), agents = AgentDesk(state: state, settings: .standard)
         _state = State(initialValue: state)
         _agents = State(initialValue: agents)
+        MainWindow.shared.prepare(state: state, agents: agents)
         state.start()
         agents.start()
         Updates.shared.begin()
