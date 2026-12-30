@@ -104,6 +104,7 @@ A pack gathers captures and notes about one thing, such as a bug, in the order t
 4. Hand it over:
    - **Copy Report** copies a PDF to paste into a mail or a chat. Up to 6 stills stand in for each recording.
    - **Save Report…**, on a right-click or under the three dots of the pack, saves the same PDF as a file.
+   - To send the recordings themselves, too, choose **Show in Finder** on a right-click on the pack, and compress that folder there. Add the saved PDF to it first if you want both.
    - **Copy for an Agent** copies the notes and the paths of the pictures as text. The agent has to be on this Mac to open them.
 
 More:
