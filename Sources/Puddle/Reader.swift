@@ -7,6 +7,7 @@ actor Reader {
     private let file: URL?
     private var reading: Reading
     private var isReading = false
+    static let savesEvery = 10
 
     /// - Parameter file: Where the words are kept. Nothing keeps them only in memory.
     init(file: URL?) {
@@ -15,18 +16,22 @@ actor Reader {
     }
 
     /// Reads what is new, forgets what is gone, and returns the words by path. Nothing while an earlier call is still at it.
-    func read(_ captures: [Capture]) async -> [String: String]? {
+    /// - Parameter isWhole: whether these are all there are. After a look that failed, a missing one may still be there, so nothing is forgotten.
+    func read(_ captures: [Capture], isWhole: Bool) async -> [String: String]? {
         guard !isReading else { return nil }
         isReading = true
         defer { isReading = false }
         let prints = captures.compactMap { capture in Self.look(capture).map { (capture, $0) } }
-        let before = reading
-        reading.forget(allBut: Set(prints.map(\.1)))
+        var saved = reading, unsaved = 0
+        if isWhole { reading.forget(allBut: Set(prints.map(\.1))) }
         for (capture, print) in prints where capture.kind == .screenshot && reading.text(of: print) == nil {
             // One that can't be read counts as read, so that it isn't tried at every look.
             reading.note(await Self.words(in: capture.url), for: print)
+            unsaved += 1
+            // Many at once take minutes, and somebody may quit meanwhile.
+            if unsaved == Self.savesEvery { save(); (saved, unsaved) = (reading, 0) }
         }
-        if reading != before { save() }
+        if reading != saved { save() }
         return Dictionary(prints.compactMap { capture, print in reading.text(of: print).map { (capture.path, $0) } }, uniquingKeysWith: { first, _ in first })
     }
 

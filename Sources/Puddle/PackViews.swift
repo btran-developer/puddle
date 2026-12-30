@@ -212,6 +212,7 @@ private struct NoteField: View {
             // While somebody types, what they type counts.
             .onChange(of: text) { if !isFocused { (draft, saved) = (text, text) } }
             .onDisappear(perform: commit)
+            .onReceive(NotificationCenter.default.publisher(for: AppState.lastCall)) { _ in commit() }
     }
 
     private static func plain(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }

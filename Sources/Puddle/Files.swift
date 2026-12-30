@@ -79,6 +79,8 @@ actor Keeper {
         var captures: [Capture] = []
         var packs: [Pack] = []
         var sawPacks = false
+        /// Whether every folder could be read. Otherwise a capture that is missing here may still be there.
+        var isWhole: Bool { sawPacks && packs.allSatisfy(\.isRead) }
         /// What it was asked to collect in.
         var collecting: String?
         /// Captures from before Puddle was turned on, still where macOS saved them.

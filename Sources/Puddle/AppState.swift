@@ -31,6 +31,9 @@ final class AppState {
     @ObservationIgnored private var looksAgain = false
     @ObservationIgnored private var soon: Task<Void, Never>?
     @ObservationIgnored private var secondLook: Task<Void, Never>?
+    private struct UnsavedNote { let id = UUID(), text: String, path: String, was: String? }
+    /// Notes in packs that are on their way to the disk, in order.
+    @ObservationIgnored private var unsavedNotes: [UnsavedNote] = []
 
     /// - Parameter source: where captures are looked for. Nothing for the folder that macOS saves them in.
     init(pond: Pond, settings: UserDefaults, notices: Notices?, words: URL? = nil, scratch: Scratch = Scratch(), source: String? = nil) {
@@ -88,6 +91,10 @@ final class AppState {
         center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { self.refresh() }
         }
+        // Runs at once, on the main thread, before the app is gone.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { self.saveBeforeQuitting() }
+        }
         // Days pass without any file changing.
         Task {
             while !Task.isCancelled {
@@ -129,10 +136,10 @@ final class AppState {
     }
 
     private func readWords() {
-        let captures = look.captures
+        let captures = look.captures, isWhole = look.isWhole
         Task {
-            await scratch.forget(allBut: captures)
-            guard let words = await reader.read(captures) else { return }
+            if isWhole { await scratch.forget(allBut: captures) }
+            guard let words = await reader.read(captures, isWhole: isWhole) else { return }
             self.words = words
             // Something came while it was reading.
             if look.captures.map(\.path) != captures.map(\.path) { readWords() }
@@ -220,6 +227,30 @@ final class AppState {
     func savePins(_ pins: [Pin], on path: String) async -> String? {
         defer { refresh() }
         return await keeper.savePins(pins, on: path)
+    }
+
+    // MARK: Quitting
+
+    /// Says to fields with words that aren't saved yet that it is time.
+    static let lastCall = Notification.Name("dev.btran.puddle.lastCall")
+
+    /// Writes what somebody typed a moment ago. Not through `keeper`, because nothing waits for a task once the app quits.
+    func saveBeforeQuitting() {
+        pinWindows.saveNow()
+        NotificationCenter.default.post(name: Self.lastCall, object: nil)
+        // One that `keeper` wrote meanwhile is refused here, because the note no longer says what it did before.
+        for note in unsavedNotes { try? pond.setNote(note.text, at: note.path, was: note.was) }
+        unsavedNotes = []
+    }
+
+    func setNote(_ text: String, at path: String, was: String?) {
+        let note = UnsavedNote(text: text, path: path, was: was)
+        unsavedNotes.append(note)
+        Task {
+            say(await keeper.change([path]) { try $0.setNote(text, at: $1, was: was) })
+            unsavedNotes.removeAll { $0.id == note.id }
+            refresh()
+        }
     }
 
     // MARK: Fixes
