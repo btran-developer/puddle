@@ -12,7 +12,8 @@ private struct Sandbox {
         func trash(_ path: String) throws { try FileManager.default.moveItem(atPath: path, toPath: folder + "/" + (path as NSString).lastPathComponent) }
     }
 
-    let root = NSTemporaryDirectory() + "puddle-" + UUID().uuidString
+    /// By the name that `FileHold` finds, /private/var and not /var, or nothing could be pinned here.
+    let root = (FileHold(NSTemporaryDirectory())?.path ?? "/private/tmp") + "/puddle-" + UUID().uuidString
     let pond: Pond
     var desktop: String { root + "/Desktop" }
 

@@ -57,6 +57,8 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   → Forget something only after a look that saw everything. (`Keeper.Look.isWhole`, and "no words are forgotten" in the self-check)
 - **The last half second of typing was lost at Quit,** because notes are saved by a task that waits for a pause, and no task runs any more once an app quits. `applicationShouldTerminate` with `terminateLater` was left out on purpose:
   an update can ask for the quit from inside the main queue, and then the answer might never come. That is a guess. → `AppState.saveBeforeQuitting` writes at once, without a task. New fields that save by themselves have to listen for `lastCall`.
+- **The self-check couldn't save a pin, though the app can.** macOS's temporary folder is a link, `/var` to `/private/var`. `FileHold` answers with the real path, and `Pond.setPins` refuses what isn't below its root.
+  → `Sandbox` takes the real path of that folder.
 - **The keyboard didn't follow to a new pin** when the one before was still empty. Removing one field and adding another at the same moment left neither with the keyboard, and what was typed was lost.
   Why SwiftUI does that is a guess. → The empty pin goes to the new spot instead. (`PinBoard.add`)
 - **`contentMinSize` did nothing** on a window that holds an `NSHostingView`: the view put its own there, 303 by 150, and with `sizingOptions = []` even 0 by 0. → Give the SwiftUI view a `.frame(minWidth:minHeight:)`.
