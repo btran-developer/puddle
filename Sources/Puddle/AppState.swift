@@ -23,6 +23,7 @@ final class AppState {
     @ObservationIgnored let scratch: Scratch
     @ObservationIgnored private let pinWindows = PinWindows()
     @ObservationIgnored private let compareWindows = CompareWindows()
+    @ObservationIgnored private let stillsWindows = StillsWindows()
     @ObservationIgnored private let reader: Reader
     @ObservationIgnored private var index = Search.Index()
     @ObservationIgnored private let settings: UserDefaults
@@ -220,6 +221,10 @@ final class AppState {
     }
 
     func say(_ text: String?) { message = text }
+
+    // MARK: Stills
+
+    func showStills(_ recording: Capture) { stillsWindows.show(recording, state: self) }
 
     // MARK: Pins
 

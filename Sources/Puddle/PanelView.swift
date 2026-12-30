@@ -228,6 +228,11 @@ private struct Row: View {
                     .buttonStyle(.borderless).help("Pin notes to this screenshot").accessibilityLabel("Pin notes to \(capture.name)")
                     .opacity(isHovered || capture.pins != nil ? 1 : 0.35)
             }
+            if capture.kind == .recording {
+                Button { state.showStills(capture) } label: { Image(systemName: "film.stack") }
+                    .buttonStyle(.borderless).help("Turn this recording into stills").accessibilityLabel("Stills from \(capture.name)")
+                    .opacity(isHovered ? 1 : 0.35)
+            }
             Button { state.copy(capture) } label: { Image(systemName: "doc.on.doc") }
                 .buttonStyle(.borderless).help(capture.kind == .screenshot ? "Copy this screenshot" : "Copy this recording").accessibilityLabel("Copy \(capture.name)")
                 .opacity(isHovered ? 1 : 0.35)
@@ -242,6 +247,7 @@ private struct Row: View {
         .contextMenu {
             Button("Open") { state.open(capture) }
             if capture.takesPins { Button("Pin Notes…") { state.pin(capture) } }
+            if capture.kind == .recording { Button("Turn into Stills…") { state.showStills(capture) } }
             if let fix = state.fix(for: capture) { Button("Compare Before and After…") { state.compare(fix) } }
             Button("Copy") { state.copy(capture) }
             Button("Show in Finder") { state.reveal(capture) }

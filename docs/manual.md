@@ -25,6 +25,7 @@ Puddle is a Mac app in the menu bar, with a frog as its icon. It picks up the sc
 | Tell a colleague or an agent what is wrong in a picture | **Pin Notes…** |
 | Gather everything about one bug or job | a pack |
 | Send a bug report | a pack, then **Copy Report** |
+| Show in a bug report what happened in a recording | **Turn into Stills…** |
 | Give an agent the whole story | a pack, then **Copy for an Agent** |
 | Have an agent look at your last screenshot | ask it, once it knows about Puddle |
 | Check an agent's fix against what you had | **Compare** |
@@ -60,7 +61,7 @@ Below are three lists: **In the puddle**, **Kept** and **Packs**.
 On a capture:
 
 - Double-click opens it. Drag it into another app, such as a mail or a chat.
-- The two sheets copy it, to paste as a picture or a file. The map pin opens **Pin Notes…**.
+- The two sheets copy it, to paste as a picture or a file. The map pin opens **Pin Notes…** on a screenshot, and the film opens **Turn into Stills…** on a recording.
 - **Keep** moves it to **Kept**.
 - Right-click for everything else: **Open**, **Copy**, **Show in Finder**, **Add to Pack**, **Put Back in the Puddle**, **Move to Trash**.
 
@@ -94,6 +95,20 @@ Type into **Search names and the text inside**. All the words have to be there, 
 3. **Copy for an Agent**, and paste. Or tell an agent that knows Puddle: "Fix my notes in Puddle and show me the result."
 
 Notes save as you type and stay with the file. The picture itself isn't changed. Recordings can't have pins. In a pack's report the numbers are drawn into the picture.
+
+## A recording as stills
+
+A bug report often takes only pictures, and an agent can't watch a movie. So Puddle makes one still for each time the screen really changed, with the time below it.
+
+1. Click the film on a recording, or right-click and choose **Turn into Stills…**. A long recording can take a while.
+2. Click a still to leave it out, and again to take it. You can also drag one into another app.
+3. **Copy Pictures**, and paste into a bug report, a message or a folder. Or **Copy for an Agent** copies the paths and times as text, for an agent on this Mac.
+
+- There are 12 stills at most. With more changes than that, Puddle takes the largest.
+- Puddle looks twice a second into a recording of up to a minute, and less often into a longer one. What showed only between two looks is missing.
+- A pointer that moves or a cursor that blinks doesn't count as a change.
+- The stills are temporary and go when their recording goes, so paste them somewhere to have them for longer. The recording stays as it is.
+- In a pack's report, the up to 6 stills are the ones that look most different from each other.
 
 ## Packs: everything about one job
 
@@ -130,6 +145,7 @@ Then ask in your own words:
 
 - "Look at my last screenshot."
 - "Find the screenshot with the payment error."
+- "What goes wrong in my last recording?"
 - "Fix my notes in Puddle and show me the result."
 - "Write a bug report from my pack."
 - "Can Puddle do this?", or "How do I do that with Puddle?"
@@ -151,6 +167,7 @@ What the agent runs is `puddle`, a small program inside the app at `Puddle.app/C
 | `puddle add <file> --pack [--note <words>]` | puts it into the pack that is collecting now |
 | `puddle add <file> --after <picture> [--note <words>]` | puts a picture of the fix beside a picture in Puddle |
 | `puddle pack [<words>]` | prints a pack as text |
+| `puddle stills [<words> \| <path>]` | prints a still for each time the screen changed in a recording: the newest, the one at that path, or the one with these words in its name |
 | `puddle notes [<words>]` | prints what you pinned to a picture |
 | `puddle answer [<words>]` | prints what you said about a fix |
 
@@ -193,7 +210,7 @@ Not in this version, so don't look for it:
 
 - take captures itself, or have keyboard shortcuts of its own
 - draw arrows, crop, blur or edit pictures. Pinned notes with numbers are what it has
-- trim or play recordings, or search inside them. They open in your usual player
+- trim or play recordings, or search inside them. They open in your usual player. Stills are what it makes from them
 - change the 7 days, or set other days for one capture. **Keep** it instead
 - tidy other files on the Desktop, or watch more than one folder
 - upload, share by link, or sync between Macs
