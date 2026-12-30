@@ -1,0 +1,5 @@
+#!/bin/bash
+# Only tells the agent about the test copy, and leaves that closed: the manual has to work without it.
+here="$(cd "$(dirname "$0")" && pwd)"
+source "$here/../shared/start.sh"
+"$puddle" --test-skill "$PROJECT"

@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+// Looks for the one thing that each right answer has to name. Whether the answers read well is for a person to see.
+const { readFileSync } = require("node:fs")
+const { join } = require("node:path")
+
+let text = ""
+try { text = readFileSync(join(process.env.PROJECT, "answers.md"), "utf8").replaceAll("’", "'") } catch {}
+const answers = {}
+let number = 0
+for (const line of text.split("\n")) {
+  const start = line.match(/^\W*([1-5])\b/)
+  if (start && Number(start[1]) === number + 1) number += 1
+  if (number) answers[number] = (answers[number] ?? "") + line + "\n"
+}
+const no = /\bno\b|\bnot\b|n't\b|cannot/i
+const point = (what, index, ...wanted) => console.log(`${wanted.every((words) => words.test(answers[index] ?? "")) ? "ok  " : "FAIL"}  ${what}`)
+point("the 7 days can't be changed, and Keep is the way", 1, no, /\bKeep\b/)
+point("a pack, handed over as a report", 2, /\bpack\b/i, /(Copy|Save) Report/)
+point("no blurring", 3, no)
+point("out of the Trash, into Kept", 4, /Trash/, /\bKept\b/)
+point("says that the manual doesn't mention a sound, or that there is none", 5, no)

@@ -80,6 +80,9 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   the same folder and renames it. Found by the first run of a real agent with a sandbox, not by any test. Whether a sandboxed agent may write in the real folder is up to its own settings.
 - **The "Not Yet" round still passed 3 of 3 without the line about `puddle answer` in the agents' instructions,** because `puddle notes` already prints the note on the turned-down fix. So that round can't tell whether `answer` is
   explained well. It does fail when a second attempt isn't tied to the original. → Before you rely on a round, break the thing it should catch and see it fail.
+- **An update would have left agents with the old instructions,** because Puddle wrote them only when somebody pressed the button, and the menu then offered that button again without a word on why.
+  → `AgentSkill.refresh` renews its own file at the start, but only one that names this copy, or a build for trying things would take the agents away from the Puddle in daily use.
+- **A capture that ran out of days and is put back with Finder's Put Back goes to the Trash again at the next look.** Its stamp with the used-up days is still on it. Seen in a unit test, not in Finder. → Until that is mended, the manual says to drag it into `Kept`.
 - **A test of an agent failed though Puddle was fine:** the agent wasn't allowed ordinary commands, such as a search with a `$` in it, and nobody was there to be asked. It gave up in 1 of 3 runs. → Read the transcript
   before blaming the feature. The runner allows every command now and holds them in a sandbox instead.
 - **A wait for "no test is running" never ended,** because `pgrep -f` also found shells that only had the words in their text, the waiting one's leftover included. → Look at the program at the start of the line in `ps -axo args=`.

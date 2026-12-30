@@ -46,7 +46,9 @@ elif [[ -n "${PUDDLE_FEED:-}" ]]; then
   plutil -insert SUPublicEDKey -string "$PUDDLE_PUBLIC_KEY" "$PLIST"
 fi
 cp assets/Puddle.icns "$APP/Contents/Resources/"
+cp docs/manual.md "$APP/Contents/Resources/Manual.md"
 scripts/sign.sh "$APP"
 codesign --verify --deep --strict "$APP"
 "$APP/Contents/MacOS/Puddle" --check
+"$APP/Contents/Helpers/puddle" manual | diff -q docs/manual.md - >/dev/null || { echo "puddle manual doesn't print docs/manual.md" >&2; exit 1; }
 echo "built $APP"

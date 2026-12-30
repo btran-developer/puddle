@@ -1,6 +1,6 @@
 # Puddle
 
-A Mac menu bar app that picks up your screenshots and recordings, and clears the ones you don't keep. [Install it](#install).
+A Mac menu bar app that picks up your screenshots and recordings, and clears the ones you don't keep. [Install it](#install), or [read the manual](docs/manual.md).
 
 ![Puddle's window, with four captures](docs/pictures/list.png)
 
@@ -15,6 +15,7 @@ A Mac menu bar app that picks up your screenshots and recordings, and clears the
 - Search finds a screenshot by its name or by the words inside it, which are read on your Mac. Recordings are found by name only.
 - Agents can ask for a capture with a small command, `puddle latest`, `puddle find`, `puddle add`, `puddle pack`, `puddle notes` and `puddle answer`. Puddle asks you once for each project.
   Turn it on in the menu under Agents. It guides agents that behave, and is no lock: one that may read your files could open the folder itself.
+- Ask instead of reading: an agent that knows Puddle answers "can it do this?" and "how do I do that?" from the [manual](docs/manual.md) of the version you have. Any other agent can, too, if you give it that page.
 - No account and no cloud. Your captures never leave your Mac. Puddle uses the internet for one thing: once a week it looks on its download page for a new version, and tells nothing about you.
   Switch that off in the menu with Keep Puddle Up to Date.
 
