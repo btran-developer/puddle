@@ -2,12 +2,15 @@ import AppKit
 import Observation
 import PuddleCore
 import ServiceManagement
+import SwiftUI
 
 @Observable
 final class AppState {
     private(set) var look = Keeper.Look()
     /// What came of the last thing somebody did, when that needs words.
-    private(set) var message: String?
+    private(set) var message: Message?
+    /// The path of the capture that was just copied, for a moment.
+    private(set) var copied: String?
     private(set) var turnedOn: Date?
     private(set) var isPaused: Bool
     private(set) var startsAtLogin = false
@@ -33,6 +36,7 @@ final class AppState {
     @ObservationIgnored private var looksAgain = false
     @ObservationIgnored private var soon: Task<Void, Never>?
     @ObservationIgnored private var secondLook: Task<Void, Never>?
+    @ObservationIgnored private var messageGoes: Task<Void, Never>?
     private struct UnsavedNote { let id = UUID(), text: String, path: String, was: String? }
     /// Notes in packs that are on their way to the disk, in order.
     @ObservationIgnored private var unsavedNotes: [UnsavedNote] = []
@@ -125,7 +129,7 @@ final class AppState {
         // Only when Puddle could really look, and didn't just begin with this pack.
         if new.sawPacks, let path = collectingPath, path == new.collecting, collecting == nil {
             setCollecting(nil)
-            message = "The pack “\((path as NSString).lastPathComponent)” was moved or renamed, so new captures go into the puddle again."
+            tellProblem("The pack “\((path as NSString).lastPathComponent)” was moved or renamed, so new captures go into the puddle again.")
         }
         notices?.tell(warned: new.warned, dried: new.dried)
         watch([pond.captures, pond.kept, pond.packs] + (collecting.map { [$0.path] } ?? []) + (turnedOn != nil && !new.isLockedOut ? [new.source] : []))
@@ -192,8 +196,8 @@ final class AppState {
     func setStartsAtLogin(_ starts: Bool) {
         do {
             if starts { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            message = nil
-        } catch { message = "Could not change this: \(error.localizedDescription)" }
+            say(nil)
+        } catch { tellProblem("Could not change this: \(error.localizedDescription)") }
         startsAtLogin = SMAppService.mainApp.status == .enabled
     }
 
@@ -210,7 +214,7 @@ final class AppState {
 
     func change(_ paths: [String], _ change: @escaping @Sendable (Pond, String) throws -> Void) {
         Task {
-            message = await keeper.change(paths, change)
+            tellProblem(await keeper.change(paths, change))
             refresh()
         }
     }
@@ -220,7 +224,45 @@ final class AppState {
         return try await keeper.addCopy(of: path)
     }
 
-    func say(_ text: String?) { message = text }
+    /// What came of something, for the window to show.
+    struct Message: Equatable {
+        let text: String
+        /// Something went wrong. It looks different, and stays until somebody has seen it.
+        var isProblem = false
+    }
+
+    /// Good news leaves by itself.
+    func say(_ text: String?) {
+        show(text.map { Message(text: $0) })
+        guard text != nil else { return }
+        messageGoes = Task {
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { message = nil }
+        }
+    }
+
+    /// - Parameter text: nothing when it went well. An older problem stays, because nobody may have seen it yet.
+    func tellProblem(_ text: String?) { if let text { show(Message(text: text, isProblem: true)) } }
+
+    private func show(_ new: Message?) {
+        messageGoes?.cancel()
+        message = new
+        if let new { AccessibilityNotification.Announcement(new.text).post() }
+    }
+
+    /// For where Puddle's window has closed by now, such as after a panel of macOS.
+    /// From the run loop, not straight from the task: a task holds the main queue, and then Puddle catches nothing while this is open.
+    func alert(_ title: String, _ text: String) {
+        RunLoop.main.perform(inModes: [.common]) {
+            MainActor.assumeIsolated {
+                let alert = NSAlert()
+                alert.messageText = title
+                alert.informativeText = text
+                NSApp.activate()
+                alert.runModal()
+            }
+        }
+    }
 
     // MARK: Stills
 
@@ -254,7 +296,7 @@ final class AppState {
         let note = UnsavedNote(text: text, path: path, was: was)
         unsavedNotes.append(note)
         Task {
-            say(await keeper.change([path]) { try $0.setNote(text, at: $1, was: was) })
+            tellProblem(await keeper.change([path]) { try $0.setNote(text, at: $1, was: was) })
             unsavedNotes.removeAll { $0.id == note.id }
             refresh()
         }
@@ -272,13 +314,12 @@ final class AppState {
 
     func compare(_ fix: Fix) { compareWindows.show(fix, state: self) }
 
-    func answerFix(_ fix: Fix, _ verdict: Tie.Verdict) {
-        Task {
-            message = await keeper.change([fix.after.path]) { pond, _ in try pond.answer(fix, verdict) }
-            refresh()
-            guard message == nil else { return }
-            if verdict == .notYet { pin(fix.after) } else { message = "Both pictures are kept." }
-        }
+    /// Returns what went wrong, for the window with the pictures to say. The one in the menu bar has closed by then.
+    func answerFix(_ fix: Fix, _ verdict: Tie.Verdict) async -> String? {
+        let problem = await keeper.change([fix.after.path]) { pond, _ in try pond.answer(fix, verdict) }
+        refresh()
+        if problem == nil, verdict == .notYet { pin(fix.after) }
+        return problem
     }
 
     /// For agents.
@@ -299,13 +340,24 @@ final class AppState {
     func copy(_ capture: Capture) {
         Task {
             let picture = await Self.png(capture)
+            // Before the clipboard is emptied, so that what was there stays.
+            guard FileManager.default.isReadableFile(atPath: capture.path) else { return tellProblem("Could not copy “\(capture.name)”. Puddle can't read the file.") }
             let item = NSPasteboardItem()
             // The file for Finder and mail, the picture for everything that takes pictures.
             item.setString(capture.url.absoluteString, forType: .fileURL)
             if let picture { item.setData(picture, forType: .png) }
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.writeObjects([item])
+            guard NSPasteboard.general.writeObjects([item]) else { return tellProblem("Could not copy “\(capture.name)”.") }
+            await showCopied(capture)
         }
+    }
+
+    /// Says so on the capture itself, for a moment.
+    func showCopied(_ capture: Capture, seconds: Double = 2) async {
+        copied = capture.path
+        AccessibilityNotification.Announcement("Copied").post()
+        try? await Task.sleep(for: .seconds(seconds))
+        if copied == capture.path { copied = nil }
     }
 
     @concurrent private nonisolated static func png(_ capture: Capture) async -> Data? {

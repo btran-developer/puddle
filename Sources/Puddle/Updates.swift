@@ -35,6 +35,7 @@ final class Updates: NSObject {
             case .failed(let reason): "The update didn't work. \(reason)"
             }
         }
+        var isProblem: Bool { if case .failed = self { true } else { false } }
         var isOver: Bool {
             switch self {
             case .looking, .getting: false

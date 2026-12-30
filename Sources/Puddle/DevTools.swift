@@ -451,7 +451,7 @@ enum Picture {
     }
 
     /// The window for comparing, with Puddle's own window as the picture: light before, and dark after. Both have the same size, or they would be shown side by side.
-    static func compare(to path: String, isDark: Bool) -> Bool {
+    static func compare(to path: String, isDark: Bool, results: Bool = false) -> Bool {
         guard let box = try? Sandbox() else { return false }
         defer { box.remove() }
         let before = box.pond.captures + "/Too bright at night.png", proof = box.desktop + "/fixed.png"
@@ -461,7 +461,7 @@ enum Picture {
         else { return false }
         print(fix.lines().joined(separator: "\n"))
         let old = Marks.small(fix.before.url, side: 2000), new = Marks.small(fix.after.url, side: 2000)
-        return draw(CompareView(fix: fix, before: old, after: new) { _ in }, size: CompareWindows.size(for: new, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
+        return draw(CompareView(fix: fix, before: old, after: new, answer: { _ in nil }, said: results ? .init(text: "Both pictures are kept.") : nil), size: CompareWindows.size(for: new, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
     }
 
     /// The window with the stills of a made-up recording.
@@ -499,7 +499,7 @@ enum Picture {
         }
     }
 
-    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, update: Bool = false, latest: Bool = false, recording: Bool = false, packs: Packs, query: String) -> Bool {
+    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, update: Bool = false, latest: Bool = false, recording: Bool = false, results: Bool = false, packs: Packs, query: String) -> Bool {
         if update { Updates.shared.pretend("0.2.0") }
         if latest { Updates.shared.pretend(.latest("0.2.0")) }
         NSApplication.shared.setActivationPolicy(.prohibited)
@@ -526,6 +526,10 @@ enum Picture {
         let shownPacks = (try? box.pond.lookAtPacks()) ?? []
         let captures = ((try? box.pond.look(now: .now)) ?? []) + shownPacks.flatMap(\.captures)
         state.showSample(captures, packs: shownPacks, words: Dictionary(uniqueKeysWithValues: captures.map { ($0.path, $0.hasDefaultName ? "Settings" : "Checkout\nPayment declined. Try another card.") }))
+        if results, let first = state.look.captures.first {
+            Task { await state.showCopied(first, seconds: 60) }
+            state.tellProblem("Could not copy “Checkout error.png”. Puddle can't read the file.")
+        }
         return draw(PanelView(state: state, query: query, tab: packs == .none ? .puddle : .packs, openedPack: packs == .inside ? shownPacks.first?.path : nil), size: nil, isDark: isDark, to: path)
     }
 
