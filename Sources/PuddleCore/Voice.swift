@@ -13,6 +13,14 @@ public enum Voice {
         number == 1 ? "One is nearly dry. Keep it?" : "\(count(number)) are nearly dry. Keep any?"
     }
 
+    /// What will happen to which ones, in plain words, for below what the frog says.
+    public static func goes(_ captures: [Capture]) -> String {
+        let named = captures.prefix(captures.count == 3 ? 3 : 2).map(\.inWords), more = captures.count - named.count
+        let parts = named + (more > 0 ? ["\(more) others"] : [])
+        let all = parts.count < 2 ? parts.joined() : parts.dropLast().joined(separator: ", ") + " and " + parts.last!
+        return all.prefix(1).uppercased() + all.dropFirst() + (captures.count == 1 ? " goes" : " go") + " to the Trash tomorrow."
+    }
+
     public static func dried(_ number: Int) -> String {
         number == 1 ? "One dried up. It's in the Trash." : "\(count(number)) dried up. They're in the Trash."
     }

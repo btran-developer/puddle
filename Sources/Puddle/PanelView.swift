@@ -42,6 +42,7 @@ struct PanelView: View {
         }
         .frame(width: 360)
         .background(TipsAlways())
+        .onChange(of: state.warningClicks, initial: true) { if state.warningClicks > 0 { (tab, query) = (.puddle, "") } }
     }
 
     private var header: some View {
@@ -106,16 +107,36 @@ struct PanelView: View {
     }
 
     @ViewBuilder private var captureList: some View {
-        let captures = state.captures(kept: tab == .kept, matching: query)
+        let captures = state.captures(kept: tab == .kept, matching: query), now = Date.now
+        // What goes first comes first. A search has its own order.
+        let soon = isSearching || tab == .kept ? [] : captures.filter { $0.isOnLastDay(now: now) }
+        let others = soon.isEmpty ? captures : captures.filter { !$0.isOnLastDay(now: now) }
         if captures.isEmpty {
             Text(isSearching ? nothingFound : tab == .kept ? "Captures you keep show up here." : "New captures show up here.")
                 .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
         } else {
             ScrollView {
-                LazyVStack(spacing: 2) { ForEach(captures) { Row(capture: $0, state: state, query: isSearching ? query : "") } }.padding(.horizontal, 6).padding(.bottom, 6)
+                LazyVStack(spacing: 2) {
+                    if !soon.isEmpty {
+                        title(soon.count == 1 ? "Goes to the Trash within a day" : "Go to the Trash within a day")
+                        rows(soon)
+                        if !others.isEmpty { title("Later") }
+                    }
+                    rows(others)
+                }
+                .padding(.horizontal, 6).padding(.bottom, 6)
             }
-            .frame(height: min(CGFloat(captures.count) * 58 + 6, 420))
+            .frame(height: min(CGFloat(captures.count) * 58 + CGFloat(soon.isEmpty ? 0 : others.isEmpty ? 1 : 2) * 24 + 6, 420))
         }
+    }
+
+    private func rows(_ captures: [Capture]) -> some View {
+        ForEach(captures) { Row(capture: $0, state: state, query: isSearching ? query : "") }
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text).font(.caption).fontWeight(.semibold).foregroundStyle(.secondary).padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 22, maxHeight: 22, alignment: .leading).accessibilityAddTraits(.isHeader)
     }
 
     private var nothingFound: String {

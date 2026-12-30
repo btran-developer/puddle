@@ -24,6 +24,8 @@ final class AppState {
     private(set) var words: [String: String] = [:]
     /// The path of the pack that new captures go into.
     private(set) var collectingPath: String?
+    /// Counts how often somebody clicked the warning, so that the window shows what it is about.
+    private(set) var warningClicks = 0
     /// While a report or a text for an agent is being made.
     var isHandingOver = false
 
@@ -76,7 +78,8 @@ final class AppState {
 
     var drying: [Capture] { look.captures.filter(\.isInPuddle) }
     var kept: [Capture] { look.captures.filter(\.isKept) }
-    var nearlyDry: Int { drying.count { $0.daysLeft(now: .now).map(Drying.stage) == .nearlyDry } }
+    var lastDay: [Capture] { let now = Date.now; return drying.filter { $0.isOnLastDay(now: now) } }
+    var nearlyDry: Int { lastDay.count }
     var sourceName: String { FileManager.default.displayName(atPath: look.source) }
     var scenery: Scenery { turnedOn == nil ? .hello : Scenery(drying: drying.count, nearlyDry: nearlyDry) }
     var detour: Detour? { Detour(isOn: turnedOn != nil, isPaused: isPaused, isBlocked: look.isLockedOut, isCollecting: collecting != nil) }
@@ -101,6 +104,7 @@ final class AppState {
 
     func start() {
         startsAtLogin = SMAppService.mainApp.status == .enabled
+        notices?.listen(keep: { [weak self] in self?.keepWarned($0) }, open: { [weak self] in self?.showWarned() })
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { self.refresh() }
@@ -139,7 +143,7 @@ final class AppState {
             setCollecting(nil)
             tellProblem("The pack “\((path as NSString).lastPathComponent)” was moved or renamed, so new captures go into the puddle again.")
         }
-        notices?.tell(warned: new.warned, dried: new.dried)
+        notices?.tell(isNew: new.warned > 0, lastDay: lastDay, dried: new.dried)
         watch([pond.captures, pond.kept, pond.packs] + (collecting.map { [$0.path] } ?? []) + (turnedOn != nil && !new.isLockedOut ? [new.source] : []))
         readWords()
         guard new.isWaiting else { return }
@@ -305,6 +309,26 @@ final class AppState {
                 alert.runModal()
             }
         }
+    }
+
+    // MARK: The warning
+
+    /// From the notification, which can be a day old. What somebody moved or cleared meanwhile stays where it is.
+    func keepWarned(_ paths: [String]) {
+        let there = paths.filter { ($0 as NSString).deletingLastPathComponent == pond.captures && FileManager.default.fileExists(atPath: $0) }
+        guard !there.isEmpty else { return showWarned() }
+        Task {
+            let problem = await keeper.change(there) { try $0.keep($1) }
+            tellProblem(problem)
+            refresh()
+            // Without a window, nobody would see that it went wrong.
+            if problem != nil { showWarned() }
+        }
+    }
+
+    private func showWarned() {
+        warningClicks += 1
+        MainWindow.shared.show()
     }
 
     // MARK: Stills

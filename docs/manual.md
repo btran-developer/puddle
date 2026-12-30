@@ -82,7 +82,7 @@ macOS hides icons in the menu bar when there is little room, such as beside the 
 ## Keeping and clearing
 
 - A capture has 7 days from when it came into the puddle. The list shows how many are left.
-- A day before, a notification asks whether you want to keep it. Without that warning nothing goes, even if the Mac slept all week.
+- A day before, a notification says which one goes. Hold the pointer over it and press **Keep**, or **Keep All** when there are several. Click the notification itself to see them in Puddle's window, where they come first. Without that warning nothing goes, even if the Mac slept all week.
 - After that it goes to the Trash. Puddle never deletes anything for good and never empties the Trash.
 - **Keep** stops the clock. **Put Back in the Puddle** starts it again, with 7 full days.
 
