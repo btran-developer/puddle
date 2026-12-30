@@ -9,10 +9,10 @@ enum Main {
         if arguments.contains("--check") { exit(SelfCheck.run() ? 0 : 1) }
         if let index = arguments.firstIndex(of: "--picture"), arguments.indices.contains(index + 1) {
             let search = arguments.firstIndex(of: "--search").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
-            exit(Picture.take(to: arguments[index + 1], isDark: arguments.contains("--dark"), isNew: arguments.contains("--new"), isEmpty: arguments.contains("--empty"), update: arguments.contains("--update"), latest: arguments.contains("--latest"), recording: arguments.contains("--recording"), packs: arguments.contains("--packs") ? .list : arguments.contains("--pack") ? .inside : .none, query: search ?? "") ? 0 : 1)
+            exit(Picture.take(to: arguments[index + 1], isDark: arguments.contains("--dark"), isNew: arguments.contains("--new"), isEmpty: arguments.contains("--empty"), update: arguments.contains("--update"), latest: arguments.contains("--latest"), recording: arguments.contains("--recording"), results: arguments.contains("--results"), packs: arguments.contains("--packs") ? .list : arguments.contains("--pack") ? .inside : .none, query: search ?? "") ? 0 : 1)
         }
         if let index = arguments.firstIndex(of: "--pins"), arguments.indices.contains(index + 1) { exit(Picture.pins(to: arguments[index + 1], isDark: arguments.contains("--dark")) ? 0 : 1) }
-        if let index = arguments.firstIndex(of: "--compare"), arguments.indices.contains(index + 1) { exit(Picture.compare(to: arguments[index + 1], isDark: arguments.contains("--dark")) ? 0 : 1) }
+        if let index = arguments.firstIndex(of: "--compare"), arguments.indices.contains(index + 1) { exit(Picture.compare(to: arguments[index + 1], isDark: arguments.contains("--dark"), results: arguments.contains("--results")) ? 0 : 1) }
         if let index = arguments.firstIndex(of: "--stills"), arguments.indices.contains(index + 1) { exit(Picture.stills(to: arguments[index + 1], isDark: arguments.contains("--dark")) ? 0 : 1) }
         if let index = arguments.firstIndex(of: "--film"), arguments.indices.contains(index + 1) { exit(Picture.film(to: arguments[index + 1]) ? 0 : 1) }
         if let index = arguments.firstIndex(of: "--report"), arguments.indices.contains(index + 1) { exit(Picture.report(to: arguments[index + 1], hasTall: arguments.contains("--tall")) ? 0 : 1) }
