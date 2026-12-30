@@ -1,0 +1,11 @@
+{
+  "skill": "puddle",
+  "allow": [],
+  "write": [],
+  "hide": [
+    "~/Pictures/Puddle"
+  ],
+  "maxTurns": 15,
+  "maxDollars": 0.5,
+  "maxMinutes": 5
+}

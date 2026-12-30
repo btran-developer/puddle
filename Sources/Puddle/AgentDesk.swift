@@ -28,6 +28,7 @@ final class AgentDesk {
     }
 
     func start() {
+        skill.refresh()
         isSetUp = skill.isInstalled
         openBox()
     }

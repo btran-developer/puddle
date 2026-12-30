@@ -312,6 +312,11 @@ final class AppState {
     func open(_ capture: Capture) { NSWorkspace.shared.open(capture.url) }
     func reveal(_ capture: Capture) { NSWorkspace.shared.activateFileViewerSelecting([capture.url]) }
     func openFolder() { NSWorkspace.shared.open(URL(fileURLWithPath: pond.root)) }
+    /// In the browser, where it has its form. Only a version made to be shared has a page of its own.
+    func openManual() {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        NSWorkspace.shared.open(Manual.page(release: Updates.shared.isPossible ? version : nil))
+    }
     func openPrivacy() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") { NSWorkspace.shared.open(url) }
     }

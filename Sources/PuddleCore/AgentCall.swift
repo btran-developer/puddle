@@ -27,9 +27,11 @@ public enum AgentCall: Codable, Equatable, Sendable {
                puddle notes [<words>]                       prints what the user pinned to a picture, and where: the newest, or the one with these words
                puddle add <file> --after <picture> [--note <words>]  puts a picture of the fix beside a picture in Puddle, for the user to compare
                puddle answer [<words>]                      prints what the user said about a fix: the newest, or the one with these words
+               puddle manual                                prints Puddle's user manual: what it can do, and how. Works while Puddle is closed
         """
 
-    public enum Mistake: Error, Equatable { case usage, wantsHelp }
+    /// `wantsHelp` and `wantsManual` are no mistakes, but nothing to ask Puddle either: the command answers them by itself.
+    public enum Mistake: Error, Equatable { case usage, wantsHelp, wantsManual }
 
     /// - Parameter folder: where a path without a leading slash starts.
     public static func parse(_ arguments: [String], folder: String) throws(Mistake) -> AgentCall {
@@ -37,6 +39,7 @@ public enum AgentCall: Codable, Equatable, Sendable {
         let rest = Array(arguments.dropFirst())
         switch first {
         case "-h", "--help", "help": throw .wantsHelp
+        case "manual": throw .wantsManual
         case "latest":
             switch rest {
             case []: return .latest(.any)

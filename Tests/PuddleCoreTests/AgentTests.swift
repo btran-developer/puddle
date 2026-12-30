@@ -141,6 +141,25 @@ import Testing
         #expect(skill.install() != nil, "An empty folder of that name isn't ours either")
     }
 
+    @Test func anOlderSkillOfThisPuddleIsBroughtUpToDate() throws {
+        let world = try World()
+        defer { world.remove() }
+        let skill = AgentSkill(home: world.root, command: "/p"), file = world.root + "/.claude/skills/puddle/SKILL.md"
+        skill.refresh()
+        #expect(world.text(file) == nil, "Nobody asked for it")
+        // As an earlier version wrote it.
+        func write(_ text: String) throws { try Data(text.utf8).write(to: URL(fileURLWithPath: file)) }
+        #expect(skill.install() == nil)
+        try write(AgentSkill.signed("# Puddle\n- `'/p' latest`\n"))
+        skill.refresh()
+        #expect(skill.isInstalled)
+        for other in [AgentSkill.signed("# Puddle\n- `'/other/p' latest`\n"), "# Puddle\n- `'/p' latest`, and my own words\n"] {
+            try write(other)
+            skill.refresh()
+            #expect(world.text(file) == other)
+        }
+    }
+
     @Test func theSkillGoesWithoutATrace() throws {
         let world = try World()
         defer { world.remove() }

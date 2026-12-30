@@ -14,6 +14,9 @@ do {
     print(answer.lines.joined(separator: "\n"))
 } catch AgentCall.Mistake.wantsHelp {
     print(AgentCall.usage)
+} catch AgentCall.Mistake.wantsManual {
+    guard let text = Bundle.main.executablePath.flatMap(Manual.text(beside:)) else { fail("the manual is missing from this copy of Puddle. It is also at \(Manual.page)") }
+    print(text, terminator: "")
 } catch AgentCall.Mistake.usage {
     fail("didn't understand that\n" + AgentCall.usage, code: 2)
 } catch Mailbox.Trouble.notOpen {

@@ -18,11 +18,13 @@ Native Swift 6, macOS 26 or later, SwiftPM. One third-party dependency: Sparkle,
 - **Keep test versions inside this folder.** `scripts/build.sh --name idea` puts one in `dist/idea`. Never put a build, picture or note beside this folder: other projects live there.
 - **Look:** the window is plain, so that captures are the most colorful thing in it. The frog and the water live in `PondView` and the menu bar icon, follow `Scenery`, never move by themselves,
   and never say more than the words beside them.
+- **The manual** is `docs/manual.md`, for people and for agents, who get it from `puddle manual`. Whatever changes what a person can see or do changes it in the same pull request, also its list of what Puddle doesn't do.
+  Bold there means a name or button in the app, and `ManualTests` fails when the app has no such words. It can't tell whether the steps are right.
 - **Voice:** the frog greets and warns, in `Voice.swift`. Buttons, settings and errors use plain words.
 - **Before you finish:** `scripts/check.sh`, and `scripts/build.sh` on a Mac, which also runs `--check` in the app.
 - **After changing what agents can do, or the words that tell them,** and before a release: `scripts/build.sh --test`, then on the Mac `node ../agent-test-runner/run.ts scenarios/notes-round`, and the same with `scenarios/not-yet-round`,
   where the person turned the first fix down. A real Claude Code does each with a test copy, about 4 minutes and $0.30 of the plan at list price. Never beside a test of FXer or Beaky. Put the results in the pull request, such as
-  "notes round: 3 of 3, not-yet round: 3 of 3". `scenarios/shared` holds what both use.
+  "notes round: 3 of 3, not-yet round: 3 of 3". After changing the manual's words for agents, also `scenarios/manual-questions`, where one answers questions about Puddle while it is closed. `scenarios/shared` holds what both use.
 - **Releasing:** `scripts/ship.sh`, by `docs/release.md`. Never run `--publish`, or make a key or certificate, without the owner's own yes. `ship.sh`, `ship-test.sh` and `first-open.txt` are FXer's: mend them there, and copy them.
   After changing `Updates.swift`, the signing or Sparkle: `scripts/rehearse.sh`.
 - `Puddle --picture out.png [--update] [--dark] [--new] [--empty] [--packs] [--pack] [--search WORDS]` draws the window with made-up captures, and `Puddle --report out.pdf` a made-up pack. It doesn't touch your own.

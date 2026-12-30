@@ -128,9 +128,10 @@ struct PanelView: View {
                     Button("Check for Updates…") { updates.check() }
                 }
                 Divider()
+                Button("Read the Manual") { state.openManual() }
                 Button("Quit Puddle") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: { Image(systemName: "ellipsis.circle") }
-                .menuIndicator(.hidden).fixedSize().help("Pause, open at login, agents, updates and quit").accessibilityLabel("More")
+                .menuIndicator(.hidden).fixedSize().help("Pause, open at login, agents, updates, manual and quit").accessibilityLabel("More")
         }
         .buttonStyle(.borderless).menuStyle(.borderlessButton).padding(.horizontal, 12).padding(.vertical, 8)
     }

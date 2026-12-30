@@ -38,6 +38,15 @@ public struct AgentSkill: Sendable {
         return problems.isEmpty ? nil : problems.joined(separator: " ")
     }
 
+    /// Brings instructions that this Puddle wrote in an earlier version up to date. The person asked for them once, so nothing appears where nothing was.
+    /// Those of another copy of Puddle stay: its owner chose which one agents talk to.
+    public func refresh() {
+        for file in files where isOurs(file) {
+            guard let old = FileManager.default.contents(atPath: file), old != Data(text.utf8), String(decoding: old, as: UTF8.self).contains("`\(quoted) ") else { continue }
+            try? Data(text.utf8).write(to: URL(fileURLWithPath: file), options: .atomic)
+        }
+    }
+
     /// Takes away only what Puddle wrote and nobody changed.
     public func uninstall() -> String? {
         var problems: [String] = []
@@ -64,18 +73,20 @@ public struct AgentSkill: Sendable {
 
     private static let mark = "<!-- Written by Puddle, "
 
-    private static func signed(_ text: String) -> String {
+    static func signed(_ text: String) -> String {
         let sum = text.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
         return text + mark + String(sum, radix: 16) + " -->\n"
     }
 
+    /// In single quotes a shell takes everything as it is, except a single quote.
+    private var quoted: String { "'" + command.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+
     var text: String {
-        // In single quotes a shell takes everything as it is, except a single quote.
-        let puddle = "'" + command.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        let puddle = quoted
         return Self.signed("""
             ---
             name: puddle
-            description: Finds the user's screenshots and screen recordings on this Mac. Use it when the user mentions a screenshot or recording they made ("look at my last screenshot", "the screenshot with the error"), wants a picture you made put with their captures, mentions an evidence pack ("write a bug report from my pack"), or notes they pinned to a picture ("look at my notes in Puddle").
+            description: Finds the user's screenshots and screen recordings on this Mac. Use it when the user mentions a screenshot or recording they made ("look at my last screenshot", "the screenshot with the error"), wants a picture you made put with their captures, mentions an evidence pack ("write a bug report from my pack"), notes they pinned to a picture ("look at my notes in Puddle"), or asks about Puddle itself: whether it can do something, or how ("can Puddle do this?", "how do I keep a screenshot for longer?").
             ---
 
             # Puddle
@@ -90,8 +101,10 @@ public struct AgentSkill: Sendable {
             - `\(puddle) notes` prints what the user pinned to a picture last: the path of the picture, a copy with numbered marks drawn in, and each note with its place. `\(puddle) notes <words>` finds another one. Look at both pictures, then work through the notes by number.
             - `\(puddle) add <file> --after <path> --note <words>` puts a picture of the fix beside the picture at that path, which `notes` printed. The user compares them. Take it of the same part of the screen at the same size, and do this when you fixed what a note says and can take a picture of it.
             - `\(puddle) answer` prints what the user said about your newest fix: it looks right, not yet, or no answer so far. After "not yet", `\(puddle) notes` often says why. Ask once when the user tells you to, not again and again.
+            - `\(puddle) manual` prints the user manual of the Puddle that the user has. Read it before you answer what Puddle can do, whether it can do something, or how to do what the user describes.
+              Give the steps with the names of the buttons, and say so when Puddle can't do it. If the manual doesn't mention it, say that instead of guessing. This one works while Puddle is closed, and asks the user nothing.
 
-            The first time in a project, Puddle asks the user whether you may, and the command waits a few minutes at most for the answer. If the user says no, don't ask again and don't look for the files another way.
+            Except for the manual, the first time in a project, Puddle asks the user whether you may, and the command waits a few minutes at most for the answer. If the user says no, don't ask again and don't look for the files another way.
             Ask only for captures that the user meant. Captures can show private things, so don't copy them into the project, a commit or a message unless the user says so.
             Whether a capture is kept or cleared is up to the user. If the command says that Puddle is not open, tell the user so.
 
