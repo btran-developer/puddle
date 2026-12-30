@@ -32,6 +32,10 @@ struct PanelView: View {
                 Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.horizontal, 14).padding(.bottom, 8).help(last)
             }
             Divider()
+            if let last = state.undoable {
+                UndoLine(text: last.text) { state.undo() }.padding(.horizontal, 12).padding(.vertical, 8)
+                Divider()
+            }
             footer
         }
         .frame(width: 360)
