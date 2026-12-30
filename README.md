@@ -5,7 +5,7 @@ A Mac menu bar app that picks up your screenshots and recordings, and clears the
 ![Puddle's window, with four captures](docs/pictures/list.png)
 
 - New captures move from the Desktop, or wherever macOS saves them, to `Pictures/Puddle/Captures`.
-- Unkept ones go to the Trash after 7 days, with a day's warning. Nothing is ever deleted straight away.
+- Unkept ones go to the Trash after 7 days, with a day's warning that has a Keep button. Nothing is ever deleted straight away.
 - Keep moves a capture to `Pictures/Puddle/Kept`. So does dragging it there in Finder or FXer.
 - A pack gathers captures and notes for one job, such as a bug. Start one under Packs, and new captures go in until you finish. Then copy it as a PDF for a teammate, or as text for an agent,
   with stills in place of recordings. A pack is a folder in `Pictures/Puddle/Packs`, its notes are text files, and it stays until you throw it away.

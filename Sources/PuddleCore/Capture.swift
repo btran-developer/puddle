@@ -40,6 +40,15 @@ public struct Capture: Equatable, Identifiable, Sendable {
         }
     }
 
+    /// Whether it goes within a day.
+    public func isOnLastDay(now: Date) -> Bool { daysLeft(now: now).map(Drying.stage) == .nearlyDry }
+
+    /// In the middle of a sentence. macOS's own names say little more than the time, and are long.
+    public var inWords: String {
+        guard hasDefaultName else { return "“\(name)”" }
+        return "the \(kind == .screenshot ? "screenshot" : "recording") from \(taken.formatted(.dateTime.month(.abbreviated).day().hour().minute()))"
+    }
+
     public func daysLeft(now: Date) -> Int? { stamp.map { Drying.daysLeft($0, now: now) } }
 }
 
