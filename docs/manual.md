@@ -56,6 +56,12 @@ To take a break, choose **Pause Catching** in the menu. New captures then stay w
 ## The window
 
 At the top is the pond: the more captures, the more water. The number beside the frog in the menu bar says how many have a day left.
+A sign beside the frog says that new captures don't go into the puddle as usual:
+
+- Two bars: Puddle is paused.
+- A triangle: macOS doesn't let Puddle read the folder. Open the window and press **Open Settings**.
+- A tray with an arrow: new captures go into a pack until you press **Finish**.
+
 Below are three lists: **In the puddle**, **Kept** and **Packs**.
 
 On a capture:
@@ -197,8 +203,8 @@ You may move, rename and drag these files in Finder or any other app, and Puddle
 
 | What you see | What to do |
 | --- | --- |
-| New captures stay on the Desktop | Look whether Puddle is open, and not paused. If its window says that macOS doesn't let it read the folder, press **Open Settings** and allow it there |
-| A capture isn't in the puddle | It may have gone into the pack that is collecting. Press **Finish** when you are done with a pack |
+| New captures stay on the Desktop | Look whether Puddle is open, and not paused, which shows as two bars beside the frog. If its window says that macOS doesn't let it read the folder, press **Open Settings** and allow it there |
+| A capture isn't in the puddle | Look for the tray beside the frog: it has gone into the pack that is collecting. Press **Finish** when you are done with a pack |
 | Older captures stay on the Desktop | Press **Move into Puddle** |
 | No warning a day before | Allow notifications for Puddle in System Settings. The window says the same |
 | The agent says that Puddle isn't open | Open Puddle, then ask again |

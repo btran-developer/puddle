@@ -476,6 +476,25 @@ enum Picture {
         return draw(StillsView(board: StillsBoard(recording, stills: steps), scratch: scratch), size: StillsWindows.size, isDark: isDark, to: path)
     }
 
+    /// The icon in the menu bar with each of its signs, three times as large.
+    static func menuBar(to path: String, isDark: Bool) -> Bool {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        let kinds: [(String, Detour?)] = [("As usual", nil), ("Paused", .paused), ("macOS blocks the folder", .blocked), ("Collecting in a pack", .collecting)]
+        let icons = HStack(alignment: .top, spacing: 28) {
+            ForEach(kinds, id: \.0) { words, detour in
+                let image = MenuBarFrog.image(water: 0.7, detour: detour)
+                VStack(spacing: 10) {
+                    Image(nsImage: image).renderingMode(.template).resizable().frame(width: image.size.width * 3, height: image.size.height * 3)
+                    Image(nsImage: image).renderingMode(.template)
+                    Text(words).font(.callout)
+                }
+                .frame(width: 160)
+            }
+        }
+        .padding(24)
+        return draw(icons, size: nil, isDark: isDark, to: path)
+    }
+
     /// The made-up recording itself, to try things with.
     static func film(to path: String) -> Bool {
         NSApplication.shared.setActivationPolicy(.prohibited)
