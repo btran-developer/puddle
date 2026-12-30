@@ -37,9 +37,11 @@ public struct Pack: Equatable, Identifiable, Sendable {
     public let items: [Item]
     /// Names of whatever else somebody put into the folder, such as a log.
     public let others: [String]
+    /// Not when macOS wouldn't show what is in it. Then it only looks empty.
+    public let isRead: Bool
 
-    public init(path: String, started: Date, items: [Item], others: [String] = []) {
-        (self.path, self.started, self.items, self.others) = (path, started, items, others)
+    public init(path: String, started: Date, items: [Item], others: [String] = [], isRead: Bool = true) {
+        (self.path, self.started, self.items, self.others, self.isRead) = (path, started, items, others, isRead)
     }
 
     public var id: String { path }
@@ -102,7 +104,7 @@ extension Pond {
             let path = packs + "/" + name
             guard !name.hasPrefix("."), isFolder(path), let about = try? FileManager.default.attributesOfItem(atPath: path) else { return nil }
             // One that can't be read is still there, and must not look as if it were gone.
-            return (try? pack(at: path, about: about)) ?? Pack(path: path, started: Self.made(about), items: [])
+            return (try? pack(at: path, about: about)) ?? Pack(path: path, started: Self.made(about), items: [], isRead: false)
         }
         .sorted { ($0.started, $0.path) > ($1.started, $1.path) }
     }

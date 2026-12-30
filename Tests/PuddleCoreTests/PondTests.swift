@@ -3,6 +3,18 @@ import Testing
 @testable import PuddleCore
 
 @Suite struct PondTests {
+    @Test func asksOnlyAboutPicturesAndMovies() throws {
+        let world = try World()
+        defer { world.remove() }
+        for name in ["a.png", "b.MOV", "report.docx", "plain", ".hidden.png"] { try world.make(name, in: world.desktop) }
+        var asked: Set<String> = []
+        let found = try world.pond.found(in: world.desktop) { path in
+            asked.insert((path as NSString).lastPathComponent)
+            return true
+        }
+        #expect(asked == ["a.png", "b.MOV"] && found.count == 2)
+    }
+
     @Test func aWeekInTheLifeOfACapture() throws {
         let world = try World()
         defer { world.remove() }

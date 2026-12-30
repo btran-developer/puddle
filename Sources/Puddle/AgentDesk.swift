@@ -100,7 +100,7 @@ final class AgentDesk {
             } catch { return .init(problem: "could not add \(path). It has to be a picture or a movie that Puddle may read") }
         }
         if case .pack(let words) = request.call {
-            _ = await state.settled()
+            _ = await state.settled(needsWords: request.call.needsWords)
             guard let pack = AgentCall.pick(words, from: state.look.packs, collecting: state.collectingPath) else { return .init(problem: "no such pack") }
             self.note("“\(project)” got the pack \(pack.name)")
             return .init(lines: [await state.text(of: pack)])
@@ -115,18 +115,18 @@ final class AgentDesk {
             } catch { return .init(problem: "could not add \(path). It has to be a picture that Puddle may read") }
         }
         if case .answer(let words) = request.call {
-            guard let fix = AgentCall.pick(words, from: Fix.all(in: await state.settled())) else { return .init(problem: "no such fix") }
+            guard let fix = AgentCall.pick(words, from: Fix.all(in: await state.settled(needsWords: request.call.needsWords))) else { return .init(problem: "no such fix") }
             return .init(lines: fix.lines())
         }
         if case .notes = request.call {
-            let found = request.call.pick(from: await state.settled(), words: state.words)
+            let found = request.call.pick(from: await state.settled(needsWords: request.call.needsWords), words: state.words)
             guard let first = found.first else { return .init(problem: "nothing is pinned to a picture with these words. The user pins notes in Puddle, with Pin Notes") }
             note("“\(project)” got your notes on \(first.name)")
             var lines = [await state.pinText(of: first)]
             if found.count > 1 { lines.append("\nOther pictures with notes, newest first: " + found.dropFirst().prefix(AgentCall.most).map(\.name).joined(separator: ", ")) }
             return .init(lines: lines)
         }
-        let found = request.call.pick(from: await state.settled(), words: state.words)
+        let found = request.call.pick(from: await state.settled(needsWords: request.call.needsWords), words: state.words)
         guard let first = found.first else { return .init(problem: "nothing found") }
         note(found.count == 1 ? "“\(project)” got \(first.name)" : "“\(project)” got \(found.count) captures")
         return .init(lines: found.map(\.path))

@@ -64,11 +64,12 @@ public struct Pond: Sendable {
         try Self.files(in: folder) { CaptureSign.kind(name: $0) }
     }
 
-    /// Plain files that `kind` recognises, by their path. No links, folders or hidden files.
+    /// Plain pictures and movies that `kind` recognises, by their path. No links, folders or hidden files.
     public static func files(in folder: String, kind: (_ path: String) -> Capture.Kind?) throws -> [Found] {
         try FileManager.default.contentsOfDirectory(atPath: folder).compactMap { name in
             let path = folder + "/" + name
-            guard !name.hasPrefix("."), let about = try? FileManager.default.attributesOfItem(atPath: path),
+            // By name first: a Desktop can hold thousands of other files, and asking the disk about each is slow.
+            guard !name.hasPrefix("."), CaptureSign.kind(name: name) != nil, let about = try? FileManager.default.attributesOfItem(atPath: path),
                 about[.type] as? FileAttributeType == .typeRegular, let kind = kind(path)
             else { return nil }
             let modified = about[.modificationDate] as? Date ?? .distantPast

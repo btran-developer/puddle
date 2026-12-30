@@ -110,6 +110,12 @@ final class PinBoard {
         problem = await state.savePins(pins, on: hold?.path ?? capture.path)
     }
 
+    /// When Puddle quits, and nothing waits for a task any more.
+    func saveNow() {
+        soon?.cancel()
+        try? state.pond.setPins(pins, on: hold?.path ?? capture.path, now: .now)
+    }
+
     var canCopy: Bool { pins.contains { !$0.plain.isEmpty } }
 
     func copyForAgent() async {
@@ -149,6 +155,8 @@ final class PinWindows: NSObject, NSWindowDelegate {
         open.append((window, board))
         window.makeKeyAndOrderFront(nil)
     }
+
+    func saveNow() { for (_, board) in open { board.saveNow() } }
 
     /// Fits the picture beside the list of notes, at its own size if there is room.
     static func size(for picture: (width: Int, height: Int)?, on screen: NSSize) -> NSSize {

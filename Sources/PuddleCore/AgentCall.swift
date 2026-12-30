@@ -73,6 +73,15 @@ public enum AgentCall: Codable, Equatable, Sendable {
         }
     }
 
+    /// Whether the answer depends on what was read in captures. Reading many takes minutes, and nobody else should wait for that.
+    public var needsWords: Bool {
+        switch self {
+        case .find: true
+        case .notes(let words): !words.allSatisfy(\.isWhitespace)
+        case .latest, .add, .addToPack, .addFix, .pack, .answer: false
+        }
+    }
+
     public static let most = 20
 
     /// The captures that answer it. - Parameter words: what was read in each, by path.

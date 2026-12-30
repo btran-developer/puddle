@@ -3,6 +3,18 @@ import Testing
 @testable import PuddleCore
 
 @Suite struct PackTests {
+    /// Root may read everything, so this proves nothing there.
+    @Test(.enabled(if: getuid() != 0)) func aPackThatCantBeReadSaysSo() throws {
+        let world = try World()
+        defer { world.remove() }
+        let pack = try world.pond.startPack("Bug")
+        #expect(try world.pond.lookAtPacks().map(\.isRead) == [true])
+        chmod(pack, 0)
+        defer { chmod(pack, 0o755) }
+        let found = try world.pond.lookAtPacks()
+        #expect(found.map(\.path) == [pack] && found.map(\.isRead) == [false])
+    }
+
     @Test func aNameFitsAnyDisk() {
         #expect(Pack.folderName("  Checkout bug ") == "Checkout bug")
         #expect(Pack.folderName("a/b:c\nd") == "a-b-c-d")

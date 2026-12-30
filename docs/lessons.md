@@ -41,8 +41,14 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **An alert can be tried without showing it.** Give its window `alphaValue = 0` and the app the activation policy `.prohibited`. → Test questions like that, not on somebody's screen.
 - **An agent was told that Puddle is closed while it was open,** because Puddle took no new request until its question about another agent was answered. → Take a request the moment it comes, and answer
   it when its turn comes. Nothing catches this: it needs two agents and a real question. (`AgentDesk.answerAll`)
+- **Agents waited 10 seconds for the newest capture** after many old ones had been moved in, because every request waited until all of them had been read. → Only a search waits for words. (`AgentCall.needsWords`)
+- **A command that the open Puddle doesn't know got no answer for 250 seconds.** The app had been replaced while the old one still ran, so a newer `puddle` talked to an older app. → `Mailbox.take` answers what it can't read.
+  Requests were also served by their random names, not by when they came.
 - **A pull request on top of another merges into that one's branch, not into `main`.** After the first was merged, the next still pointed at its old branch. → Point the next one at `main` right away.
 - **GitHub can call a stacked pull request conflicted when it isn't.** After the ones below it were merged, it said "dirty" while git merged `main` without a conflict. → Merge `main` into the branch and push.
+- **What takes no time with 20 captures can take half a second with 5,000.** Every text was folded for the list each time it was drawn, also with nothing typed, every file on the Desktop was asked for its attributes, and known words were
+  looked up in a list, once for each capture. → Try a change to looking, reading or searching with thousands, on a Mac: asking about files is 3 to 5 times slower there than on Linux.
+- **An empty capture file made Puddle look every second, for good,** because it waited for the file to fill. → Waiting needs an end. (`Collector.patience`)
 - **A `hashValue` of `Data` says nothing about whether two pictures are the same.** It covers only the first bytes, so a test found that the menu bar label never changed, though it did. → Compare the data itself,
   and doubt a test that gives the same answer for everything.
 - **The menu bar label is drawn again after every look,** also when nothing in it changed. → `MenuBarFrog` keeps each icon it made. There are only seven.
@@ -53,6 +59,12 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   → Look for the empty field by `isEmpty`: every text has the prefix "", so a test typed into the wrong note and blamed the app.
 - **A test with a whole `AppState` that is turned on would move real captures,** because it looks where macOS saves them. → Compile it from copies whose save folder, mailbox and scratch folder are inside `dist`, with
   settings of their own.
+- **One folder that couldn't be read cost all the words that were read in captures.** The list came back empty, and the reader took every capture for gone. Each part was right alone. Tried with `chmod 0` on `Kept`.
+  → Forget something only after a look that saw everything. (`Keeper.Look.isWhole`, and "no words are forgotten" in the self-check)
+- **The last half second of typing was lost at Quit,** because notes are saved by a task that waits for a pause, and no task runs any more once an app quits. `applicationShouldTerminate` with `terminateLater` was left out on purpose:
+  an update can ask for the quit from inside the main queue, and then the answer might never come. That is a guess. → `AppState.saveBeforeQuitting` writes at once, without a task. New fields that save by themselves have to listen for `lastCall`.
+- **The self-check couldn't save a pin, though the app can.** macOS's temporary folder is a link, `/var` to `/private/var`. `FileHold` answers with the real path, and `Pond.setPins` refuses what isn't below its root.
+  → `Sandbox` takes the real path of that folder.
 - **The keyboard didn't follow to a new pin** when the one before was still empty. Removing one field and adding another at the same moment left neither with the keyboard, and what was typed was lost.
   Why SwiftUI does that is a guess. → The empty pin goes to the new spot instead. (`PinBoard.add`)
 - **`contentMinSize` did nothing** on a window that holds an `NSHostingView`: the view put its own there, 303 by 150, and with `sizingOptions = []` even 0 by 0. → Give the SwiftUI view a `.frame(minWidth:minHeight:)`.
