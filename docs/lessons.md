@@ -61,6 +61,8 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   settings of their own.
 - **One folder that couldn't be read cost all the words that were read in captures.** The list came back empty, and the reader took every capture for gone. Each part was right alone. Tried with `chmod 0` on `Kept`.
   → Forget something only after a look that saw everything. (`Keeper.Look.isWhole`, and "no words are forgotten" in the self-check)
+- **A screenshot whose words couldn't be read once was never tried again,** because a failure was kept as a picture without words. It was meant to spare the Mac. → Tell "failed" from "found nothing", keep only
+  the second, and try the first again after a minute, 10 minutes, and then every hour. (`Misses`) What an older Puddle kept as empty can't be told apart, and stays as it is.
 - **The last half second of typing was lost at Quit,** because notes are saved by a task that waits for a pause, and no task runs any more once an app quits. `applicationShouldTerminate` with `terminateLater` was left out on purpose:
   an update can ask for the quit from inside the main queue, and then the answer might never come. That is a guess. → `AppState.saveBeforeQuitting` writes at once, without a task. New fields that save by themselves have to listen for `lastCall`.
 - **The self-check couldn't save a pin, though the app can.** macOS's temporary folder is a link, `/var` to `/private/var`. `FileHold` answers with the real path, and `Pond.setPins` refuses what isn't below its root.

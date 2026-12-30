@@ -47,6 +47,32 @@ public struct Reading: Codable, Equatable, Sendable {
     }
 }
 
+/// Captures whose words couldn't be read, and when to try them again. Kept only while Puddle runs, so each new start tries at once.
+public struct Misses: Sendable {
+    /// Longer after each miss, so that a broken picture doesn't keep the Mac busy. The last one goes on.
+    static let waits: [TimeInterval] = [60, 600, 3600]
+
+    private var all: [Reading.Print: (count: Int, last: Date)] = [:]
+
+    public init() {}
+
+    public mutating func note(_ print: Reading.Print, now: Date) { all[print] = ((all[print]?.count ?? 0) + 1, now) }
+
+    /// Whether to read it now: yes for one that never failed.
+    public func isDue(_ print: Reading.Print, now: Date) -> Bool {
+        guard let miss = all[print] else { return true }
+        let waited = now.timeIntervalSince(miss.last)
+        // The clock can be set back, and that must not make it wait for longer.
+        return waited < 0 || waited >= Self.waits[min(miss.count, Self.waits.count) - 1]
+    }
+
+    public func has(_ print: Reading.Print) -> Bool { all[print] != nil }
+
+    public mutating func forget(_ print: Reading.Print) { all[print] = nil }
+
+    public mutating func forget(allBut present: Set<Reading.Print>) { all = all.filter { present.contains($0.key) } }
+}
+
 public enum Search {
     /// Every word has to be somewhere in the name or the text, in any order. Case and accents don't matter.
     public static func matches(_ query: String, name: String, text: String?) -> Bool {
