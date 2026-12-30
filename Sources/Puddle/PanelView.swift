@@ -26,6 +26,7 @@ struct PanelView: View {
             header
             if let message = state.message { Notice(text: message, button: "OK") { state.say(nil) } }
             if let version = updates.ready { Notice(text: "Puddle \(version) is here.", button: "Restart Puddle") { updates.restart() } }
+            if let answer = updates.answer { Notice(text: answer.text, button: answer.isOver ? "OK" : nil) { updates.forgetAnswer() } }
             if state.turnedOn == nil { welcome } else { list }
             if let last = agents?.last {
                 Text(last).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.horizontal, 14).padding(.bottom, 8).help(last)

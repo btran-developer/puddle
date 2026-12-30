@@ -110,5 +110,9 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A dry run of Homebrew made a good command look broken.** `brew install --dry-run` never adds a tap or trusts an entry, so it refused what the real command does after one question. So the README got two extra commands that nobody needs.
   → Try an install for real, as somebody new: in a Homebrew cloned into a scratch folder, with a home and `--appdir` of its own. Install only: `brew uninstall` and `reinstall` follow `uninstall quit:`, which may close the Puddle in daily use, as it goes by the identifier.
 - **Check for Updates shows an error in a draft,** because the feed is there only after publishing. → Say so when somebody is asked to try a draft.
+- **Check for Updates seemed to do nothing in 0.1.0.** The log shows that it found 0.1.1 while another app stayed in front, so Sparkle's window most likely opened behind it. That is a guess from the log, not seen on a screen.
+  → Puddle asks Sparkle to look without a window and answers in its own. (`Updates.answer`) `rehearse.sh` asks a copy, and fails if a window opens.
+- **A check right after Puddle opens got no answer.** Sparkle is busy for a moment then, looking whether an update is half done, and tells nobody when it finds none. → `Updates.look` asks again once it is free.
+- **"Your screen recording can't be saved" wasn't Puddle's.** In the log it came from macOS, at the recording after one whose preview had been dragged out of its corner. → Look in the log for who shows an error before changing Puddle.
 - **The Mac check on GitHub can end without having run.** GitHub was short of Macs in late 2026, and cancelled the first one after 15 minutes: "The job was not acquired by Runner". That says nothing about the code.
   → Read the check's message before looking for a fault, then run that job again. The second try got a Mac at once and took under 3 minutes.

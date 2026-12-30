@@ -47,4 +47,4 @@ It runs on Macs with Apple silicon only.
 
 ## When the updater, the signing or Sparkle changed
 
-`scripts/rehearse.sh` updates made-up old copies for real, from this Mac, and offers one an update from a stranger, which must be refused. For about three minutes there is a second frog in the menu bar.
+`scripts/rehearse.sh` updates made-up old copies for real, from this Mac, asks one as with Check for Updates, and offers one an update from a stranger, which must be refused. For about three minutes there is a second frog in the menu bar.

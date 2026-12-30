@@ -73,10 +73,20 @@ quit() {
 waits() { local n="$1"; shift; for _ in $(seq "$n"); do if "$@"; then return 0; fi; sleep 1; done; return 1; }
 fetched() { grep "GET /$1" "$work/server.log" > /dev/null; }
 is_new() { [[ "$(version "$1")" == 9.0.0 ]]; }
+is_settled() { ! ps -axo args= | grep "^[^ ]*/Autoupdate $id" > /dev/null; }
 is_back() { is_new "$1" && [[ -n "$(running "$work/$1/")" ]]; }
+says() { [[ "$(defaults read "$id" "$1" 2> /dev/null)" == "$2"* ]]; }
+# How many windows it has, apart from the frog in the menu bar. macOS tells that without a permission.
+cat > "$work/windows.swift" <<'S'
+import CoreGraphics
+import Foundation
+let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+print(all.filter { "\($0["kCGWindowOwnerPID"] ?? "")" == CommandLine.arguments[1] && $0["kCGWindowLayer"] as? Int != 25 }.count)
+S
+windows() { swift "$work/windows.swift" "$(running "$work/$1/" | head -1)"; }
 requirement() { codesign -d -r- "$work/$1/Puddle.app" 2> /dev/null; }
 
-make new 9.0.0 "$public"; make old 0.0.1 "$public"; make eager 0.0.1 "$public"; make guard 0.0.1 "$public"; make fake 9.0.0 "$stranger"
+make new 9.0.0 "$public"; make old 0.0.1 "$public"; make eager 0.0.1 "$public"; make asked 0.0.1 "$public"; make guard 0.0.1 "$public"; make fake 9.0.0 "$stranger"
 before="$(requirement old)"
 
 clear_settings
@@ -98,7 +108,33 @@ start eager -restartsForUpdates YES
 waits 120 is_back eager || stop "it didn't come back as the new version"
 echo "ok    it came back by itself as the new version"
 quit eager
+
+clear_settings
+echo "One that doesn't look by itself is asked, as with Check for Updates"
+: > "$work/server.log"
+start asked -SUEnableAutomaticChecks NO
+sleep 10
+if fetched appcast.xml; then stop "it looked by itself, so this proves nothing"; fi
+quit asked
+start asked -SUEnableAutomaticChecks NO -asksForUpdates YES
+waits 60 says updateReady 9.0.0 || stop "it didn't offer the new version in Puddle's window, but said: $(defaults read "$id" updateAnswer 2>&1)"
+[[ "$(windows asked)" == 0 ]] || stop "it opened a window of its own, which can end up behind others"
+quit asked
+waits 30 is_new asked || stop "what it was asked for was not put in after quitting"
+echo "ok    it offered the new version in Puddle's window, and put it in after quitting"
+# Until Sparkle's helper is gone, the new one takes the update for one that is still going in.
+waits 60 is_settled || stop "Sparkle's helper is still running"
+start asked -asksForUpdates YES
+waits 60 says updateAnswer "You have the latest version, 9.0.0." || stop "the new one didn't say that it is the latest"
+[[ "$(windows asked)" == 0 ]] || stop "it opened a window of its own to say that it is the latest"
+echo "ok    the new one says that it is the latest"
+quit asked
 close
+clear_settings
+start asked -SUEnableAutomaticChecks NO -asksForUpdates YES
+waits 60 says updateAnswer "The update didn't work." || stop "it kept quiet when it couldn't look"
+echo "ok    it says when it can't look: $(defaults read "$id" updateAnswer)"
+quit asked
 
 # They have the same settings, which say that it looked just now, and then it wouldn't again for a week.
 clear_settings
