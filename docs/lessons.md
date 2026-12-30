@@ -94,7 +94,8 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   explained well. It does fail when a second attempt isn't tied to the original. → Before you rely on a round, break the thing it should catch and see it fail.
 - **An update would have left agents with the old instructions,** because Puddle wrote them only when somebody pressed the button, and the menu then offered that button again without a word on why.
   → `AgentSkill.refresh` renews its own file at the start, but only one that names this copy, or a build for trying things would take the agents away from the Puddle in daily use.
-- **A capture that ran out of days and is put back with Finder's Put Back goes to the Trash again at the next look.** Its stamp with the used-up days is still on it. Seen in a unit test, not in Finder. → Until that is mended, the manual says to drag it into `Kept`.
+- **A capture that ran out of days and is put back with Finder's Put Back goes to the Trash again at the next look.** Its stamp with the used-up days was still on it. Seen in a unit test, not in Finder. → `Pond.clear` takes the days off before the file goes, because Puddle may not reach what is in the Trash, and gives them back when the Trash fails.
+  What 0.1.1 or older cleared still has its old stamp, and can't be told from one that ran out while the Mac slept. (`onePutBackFromTheTrashGetsItsDaysAgain`)
 - **A test of an agent failed though Puddle was fine:** the agent wasn't allowed ordinary commands, such as a search with a `$` in it, and nobody was there to be asked. It gave up in 1 of 3 runs. → Read the transcript
   before blaming the feature. The runner allows every command now and holds them in a sandbox instead.
 - **A wait for "no test is running" never ended,** because `pgrep -f` also found shells that only had the words in their text, the waiting one's leftover included. → Look at the program at the start of the line in `ps -axo args=`.

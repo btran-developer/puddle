@@ -132,7 +132,20 @@ public struct Pond: Sendable {
     @discardableResult
     public func letGo(_ path: String, now: Date) throws -> String { try add(path, now: now) }
 
-    public func discard(_ path: String) throws { try trash.trash(path) }
+    public func discard(_ path: String) throws { try clear(path, evenMarked: true) }
+
+    /// Moves a capture to the Trash without its used-up days, so that one put back from there gets its full time.
+    /// They go first: Puddle may not reach a file that is in the Trash.
+    /// - Parameter evenMarked: whether it also goes when its days can't be taken off. Only when somebody asked for it.
+    private func clear(_ path: String, evenMarked: Bool) throws {
+        let stamp = stamps.stamp(of: path)
+        if stamp != nil, !stamps.set(nil, on: path), !evenMarked { throw CocoaError(.fileWriteNoPermission) }
+        do { try trash.trash(path) } catch {
+            // It is still here, so its days go on.
+            if let stamp { _ = stamps.set(stamp, on: path) }
+            throw error
+        }
+    }
 
     public struct Tended: Equatable, Sendable {
         /// Told now for the first time that they are nearly dry.
@@ -151,7 +164,7 @@ public struct Pond: Sendable {
             let name = (file.path as NSString).lastPathComponent
             if Drying.isDue(stamp, now: now) {
                 do {
-                    try trash.trash(file.path)
+                    try clear(file.path, evenMarked: false)
                     tended.dried.append(name)
                 } catch { tended.failed.append(name) }
             } else if Drying.needsWarning(stamp, now: now) {
