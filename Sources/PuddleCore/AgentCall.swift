@@ -9,6 +9,8 @@ public enum AgentCall: Codable, Equatable, Sendable {
     case addToPack(String, note: String?)
     /// The pack with these words in its name. Without any, the one being collected, or the newest.
     case pack(String)
+    /// A recording as a few pictures: the newest one, the one at this path, or the newest with these words in its name.
+    case stills(String)
     /// What the person pinned to a picture: the one pinned last, or the one with these words.
     case notes(String)
     /// A picture of something fixed, for the one at the second path.
@@ -24,6 +26,7 @@ public enum AgentCall: Codable, Equatable, Sendable {
                puddle add <file>                            puts a copy of a picture or recording into Puddle
                puddle add <file> --pack [--note <words>]    puts it into the pack that the user is collecting now, with a note
                puddle pack [<words>]                        prints a pack: its notes, pictures and stills from recordings, in order
+               puddle stills [<words> | <path>]             prints a still for each time the screen changed in a recording: the newest, or the one with these words in its name
                puddle notes [<words>]                       prints what the user pinned to a picture, and where: the newest, or the one with these words
                puddle add <file> --after <picture> [--note <words>]  puts a picture of the fix beside a picture in Puddle, for the user to compare
                puddle answer [<words>]                      prints what the user said about a fix: the newest, or the one with these words
@@ -67,6 +70,7 @@ public enum AgentCall: Codable, Equatable, Sendable {
             guard rest[2] == "--note", !note.allSatisfy(\.isWhitespace) else { throw .usage }
             return .addToPack(path, note: note)
         case "pack": return .pack(rest.joined(separator: " "))
+        case "stills": return .stills(rest.joined(separator: " "))
         case "answer": return .answer(rest.joined(separator: " "))
         case "notes": return .notes(rest.joined(separator: " "))
         default: throw .usage
@@ -78,7 +82,7 @@ public enum AgentCall: Codable, Equatable, Sendable {
         switch self {
         case .find: true
         case .notes(let words): !words.allSatisfy(\.isWhitespace)
-        case .latest, .add, .addToPack, .addFix, .pack, .answer: false
+        case .latest, .add, .addToPack, .addFix, .pack, .stills, .answer: false
         }
     }
 
@@ -91,6 +95,10 @@ public enum AgentCall: Codable, Equatable, Sendable {
         case .latest(let kind):
             return Array(newest.first { kind == .any || $0.kind == (kind == .screenshot ? .screenshot : .recording) }.map { [$0] } ?? [])
         case .find(let query): return Array(newest.filter { Search.matches(query, name: $0.name, text: words[$0.path]) }.prefix(Self.most))
+        case .stills(let query):
+            let recordings = newest.filter { $0.kind == .recording }
+            if let there = recordings.first(where: { $0.path == query }) { return [there] }
+            return recordings.first { Search.matches(query, name: $0.name, text: nil) }.map { [$0] } ?? []
         case .notes(let query):
             return captures.compactMap { capture in capture.pins.map { (capture, $0) } }
                 .filter { capture, pins in Search.matches(query, name: capture.name, text: ([words[capture.path] ?? ""] + pins.list.map(\.text)).joined(separator: "\n")) }

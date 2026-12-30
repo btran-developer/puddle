@@ -161,6 +161,7 @@ private struct PackItemRow: View {
             if let capture = item.capture {
                 Button("Open") { state.open(capture) }
                 if capture.takesPins { Button("Pin Notes…") { state.pin(capture) } }
+                if capture.kind == .recording { Button("Turn into Stills…") { state.showStills(capture) } }
                 if let fix = state.fix(for: capture) { Button("Compare Before and After…") { state.compare(fix) } }
                 Button("Copy") { state.copy(capture) }
                 Button("Show in Finder") { state.reveal(capture) }

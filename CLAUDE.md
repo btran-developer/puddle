@@ -27,7 +27,7 @@ Native Swift 6, macOS 26 or later, SwiftPM. One third-party dependency: Sparkle,
   "notes round: 3 of 3, not-yet round: 3 of 3". After changing the manual's words for agents, also `scenarios/manual-questions`, where one answers questions about Puddle while it is closed. `scenarios/shared` holds what both use.
 - **Releasing:** `scripts/ship.sh`, by `docs/release.md`. Never run `--publish`, or make a key or certificate, without the owner's own yes. `ship.sh`, `ship-test.sh` and `first-open.txt` are FXer's: mend them there, and copy them.
   After changing `Updates.swift`, the signing or Sparkle: `scripts/rehearse.sh`.
-- `Puddle --picture out.png [--update] [--latest] [--dark] [--new] [--empty] [--packs] [--pack] [--search WORDS]` draws the window with made-up captures, and `Puddle --report out.pdf` a made-up pack. It doesn't touch your own.
+- `Puddle --picture out.png [--update] [--latest] [--dark] [--new] [--empty] [--packs] [--pack] [--recording] [--search WORDS]` draws the window with made-up captures, `Puddle --stills out.png` the stills of a made-up recording, `Puddle --film out.mov` that recording, and `Puddle --report out.pdf` a made-up pack. It doesn't touch your own.
 
 ## Commits and pull requests
 

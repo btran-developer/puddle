@@ -86,18 +86,19 @@ public struct AgentSkill: Sendable {
         return Self.signed("""
             ---
             name: puddle
-            description: Finds the user's screenshots and screen recordings on this Mac. Use it when the user mentions a screenshot or recording they made ("look at my last screenshot", "the screenshot with the error"), wants a picture you made put with their captures, mentions an evidence pack ("write a bug report from my pack"), notes they pinned to a picture ("look at my notes in Puddle"), or asks about Puddle itself: whether it can do something, or how ("can Puddle do this?", "how do I keep a screenshot for longer?").
+            description: Finds the user's screenshots and screen recordings on this Mac. Use it when the user mentions a screenshot or recording they made ("look at my last screenshot", "what goes wrong in my recording?", "the screenshot with the error"), wants a picture you made put with their captures, mentions an evidence pack ("write a bug report from my pack"), notes they pinned to a picture ("look at my notes in Puddle"), or asks about Puddle itself: whether it can do something, or how ("can Puddle do this?", "how do I keep a screenshot for longer?").
             ---
 
             # Puddle
 
             Puddle collects the user's screenshots and recordings. This command connects you with it:
 
-            - `\(puddle) latest` prints the path of the newest capture. `--screenshot` or `--recording` asks for one kind. Then read the picture at that path.
+            - `\(puddle) latest` prints the path of the newest capture. `--screenshot` or `--recording` asks for one kind. Then read the picture at that path. For a recording, use `stills`.
             - `\(puddle) find <words>` prints the paths of captures that have all these words in their name or in the picture, newest first. Use few words, because the text in pictures isn't always read exactly.
             - `\(puddle) add <file>` puts a copy of a picture or recording into Puddle. Use it only when the user asks for it.
             - `\(puddle) pack` prints the evidence pack that the user is collecting, or the newest one: notes, pictures, and stills from recordings, in order. `\(puddle) pack <words>` finds one by its name. Read the pictures at the paths it prints.
             - `\(puddle) add <file> --pack --note <words>` puts a copy into the pack that the user is collecting now, with a line on what it shows. Use it when the user asks for proof in the pack. Only the user starts a pack.
+            - `\(puddle) stills` turns the newest recording into pictures: it prints the path of a still for each time the screen changed, with its time. `\(puddle) stills <words>` takes one with these words in its name, and `\(puddle) stills <path>` the one at that path. Read the stills in order, because you can't watch the recording itself. Something that showed for less than half a second can be missing.
             - `\(puddle) notes` prints what the user pinned to a picture last: the path of the picture, a copy with numbered marks drawn in, and each note with its place. `\(puddle) notes <words>` finds another one. Look at both pictures, then work through the notes by number.
             - `\(puddle) add <file> --after <path> --note <words>` puts a picture of the fix beside the picture at that path, which `notes` printed. The user compares them. Take it of the same part of the screen at the same size, and do this when you fixed what a note says and can take a picture of it.
             - `\(puddle) answer` prints what the user said about your newest fix: it looks right, not yet, or no answer so far. After "not yet", `\(puddle) notes` often says why. Ask once when the user tells you to, not again and again.

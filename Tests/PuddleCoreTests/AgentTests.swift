@@ -8,6 +8,8 @@ import Testing
         #expect(try parse("latest") == .latest(.any))
         #expect(try parse("latest --recording") == .latest(.recording))
         #expect(try parse("find payment declined") == .find("payment declined"))
+        #expect(try parse("stills") == .stills(""))
+        #expect(try parse("stills checkout bug") == .stills("checkout bug"))
         #expect(try parse("add shot.png") == .add("/work/shot.png"))
         #expect(try parse("add /tmp/shot.png") == .add("/tmp/shot.png"))
         for line in ["", "find", "add", "add a b", "latest --all", "keep a.png", "delete a.png"] {
@@ -27,6 +29,14 @@ import Testing
         #expect(AgentCall.find("declined").pick(from: all, words: ["/p/old.png": "Payment declined", "/p/mid.png": "DECLINED"]).map(\.name) == ["mid.png", "old.png"])
         let many = (0..<50).map { capture("a\($0).png", .screenshot, day: Double($0)) }
         #expect(AgentCall.find("a").pick(from: many, words: [:]).count == AgentCall.most)
+    }
+
+    @Test func picksARecordingForStills() {
+        let all = [capture("Checkout.mov", .recording, day: 1), capture("new.mov", .recording, day: 2), capture("Checkout.png", .screenshot, day: 3)]
+        #expect(AgentCall.stills("").pick(from: all, words: [:]).map(\.name) == ["new.mov"])
+        #expect(AgentCall.stills("checkout").pick(from: all, words: [:]).map(\.name) == ["Checkout.mov"])
+        #expect(AgentCall.stills("/p/Checkout.mov").pick(from: all, words: [:]).map(\.name) == ["Checkout.mov"])
+        #expect(AgentCall.stills("/p/Checkout.png").pick(from: all, words: [:]).isEmpty)
     }
 
     @Test func findsTheProjectAround() throws {
@@ -79,7 +89,7 @@ import Testing
 
     @Test func onlyASearchWaitsForWords() {
         for call in [AgentCall.find("total"), .notes("total")] { #expect(call.needsWords, "\(call)") }
-        for call in [AgentCall.latest(.any), .add("/a.png"), .addToPack("/a.png", note: nil), .addFix("/a.png", for: "/b.png", note: nil), .pack("bug"), .answer("bug"), .notes(" ")] {
+        for call in [AgentCall.latest(.any), .add("/a.png"), .addToPack("/a.png", note: nil), .addFix("/a.png", for: "/b.png", note: nil), .pack("bug"), .stills("bug"), .answer("bug"), .notes(" ")] {
             #expect(!call.needsWords, "\(call)")
         }
     }

@@ -165,10 +165,43 @@ import Testing
         #expect(Still.choose([]).isEmpty)
     }
 
+    @Test func aStepForEachChange() {
+        // A dialog comes, goes, and comes again. For a pack, two of these are enough.
+        let dialog = [look(0), look(1), look(300), look(300), look(0), look(0), look(301)]
+        #expect(Still.steps(dialog) == [0, 2, 4, 6])
+        #expect(Still.choose(dialog).count == 2)
+        #expect(Still.steps([look(0), look(0), look(2)]) == [0])
+        #expect(Still.steps([]).isEmpty)
+    }
+
+    @Test func aStepWaitsForAnAnimationButNotForAMovie() {
+        #expect(Still.steps([look(0), look(100), look(300), look(300)]) == [0, 2])
+        // There only for a moment, such as a message that goes by itself.
+        #expect(Still.steps([look(0), look(300), look(0)]) == [0, 1, 2])
+        #expect(Still.steps((0..<10).map { look($0 * 50) }) == [0, 3, 6, 9])
+    }
+
+    @Test func withTooManyStepsTheLargestStay() {
+        let looks = [look(0), look(0), look(10), look(10), look(500), look(500), look(520), look(520), look(100), look(100)]
+        #expect(Still.steps(looks) == [0, 2, 4, 6, 8])
+        #expect(Still.steps(looks, most: 3) == [0, 4, 8])
+        #expect(Still.steps((0..<120).map { look($0 % 4 < 2 ? 0 : 500) }).count == Still.mostSteps)
+    }
+
+    @Test func tellsAgentsWhatTheStepsAre() {
+        let recording = Capture(path: "/p/a.mov", kind: .recording, isKept: false, taken: start, stamp: nil)
+        let two = [Still(path: "/t/0.jpg", seconds: 0), Still(path: "/t/61000.jpg", seconds: 61)]
+        #expect(recording.stepText(two) == "Recording: /p/a.mov\nStill at 0:00: /t/0.jpg\nStill at 1:01: /t/61000.jpg")
+        #expect(recording.stepText([two[0]]).hasSuffix("Nothing else changed enough to see."))
+        #expect(recording.stepText([two[0]], isAll: false).hasSuffix("/t/0.jpg"))
+        #expect(recording.stepText(Array(repeating: two[0], count: Still.mostSteps)).hasSuffix("There may be more."))
+    }
+
     @Test func looksOftenButNotTooOften() {
         #expect(Still.moments(duration: 2) == [0, 0.5, 1, 1.5])
         #expect(Still.moments(duration: 0.2) == [0])
         #expect(Still.moments(duration: 7200).count == 60 && Still.moments(duration: 7200).last! < 7200)
+        #expect(Still.moments(duration: 60, most: Still.mostStepMoments).count == 120)
         #expect(Still.moments(duration: 0).isEmpty && Still.moments(duration: .nan).isEmpty)
         #expect(Still.clock(9.9) == "0:09" && Still.clock(75) == "1:15")
     }

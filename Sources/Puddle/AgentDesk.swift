@@ -118,6 +118,13 @@ final class AgentDesk {
             guard let fix = AgentCall.pick(words, from: Fix.all(in: await state.settled(needsWords: request.call.needsWords))) else { return .init(problem: "no such fix") }
             return .init(lines: fix.lines())
         }
+        if case .stills = request.call {
+            guard let recording = request.call.pick(from: await state.settled(needsWords: request.call.needsWords), words: [:]).first else { return .init(problem: "no such recording. Recordings are found only by their name") }
+            let steps = await state.scratch.steps(of: recording)
+            guard !steps.isEmpty else { return .init(problem: "can't read the recording at \(recording.path)") }
+            note("“\(project)” got \(steps.count) stills from \(recording.name)")
+            return .init(lines: [recording.stepText(steps)])
+        }
         if case .notes = request.call {
             let found = request.call.pick(from: await state.settled(needsWords: request.call.needsWords), words: state.words)
             guard let first = found.first else { return .init(problem: "nothing is pinned to a picture with these words. The user pins notes in Puddle, with Pin Notes") }

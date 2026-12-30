@@ -43,26 +43,48 @@ private struct Sandbox {
 
     /// A recording of three seconds: teal, then orange, then teal with a white window.
     func film(_ path: String) async throws {
+        try await film(path, width: 640, height: 360, seconds: [{ Self.fill($0, isOrange: false) }, { Self.fill($0, isOrange: true) }, { Self.fill($0, isOrange: false); Self.window($0) }])
+    }
+
+    private static func fill(_ context: CGContext, isOrange: Bool) {
+        context.setFillColor(isOrange ? CGColor(red: 1, green: 0.6, blue: 0.1, alpha: 1) : CGColor(red: 0.1, green: 0.4, blue: 0.5, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
+    }
+
+    private static func window(_ context: CGContext) {
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 180, y: 100, width: 280, height: 160))
+    }
+
+    /// A recording of four seconds, in which a window comes, goes, and comes again.
+    func filmOfAWindow(_ path: String) async throws {
+        let without = { Self.fill($0, isOrange: false) }, with = { (context: CGContext) in Self.fill(context, isOrange: false); Self.window(context) }
+        try await film(path, width: 640, height: 360, seconds: [without, with, without, with])
+    }
+
+    /// A recording of a made-up shop, in which a payment fails and nothing is left of the message.
+    func filmOfAShop(_ path: String) async throws {
+        let pages = [ShopPage.Step.cart, .card, .paying, .declined, .card].compactMap { step -> CGImage? in ImageRenderer(content: ShopPage(step: step)).cgImage }
+        guard pages.count == 5 else { throw CocoaError(.fileWriteUnknown) }
+        try await film(path, width: 1280, height: 800, seconds: pages.map { page in { $0.draw(page, in: CGRect(x: 0, y: 0, width: 1280, height: 800)) } })
+    }
+
+    /// - Parameter seconds: draws each second of it.
+    private func film(_ path: String, width: Int, height: Int, seconds: [(CGContext) -> Void]) async throws {
         let writer = try AVAssetWriter(outputURL: URL(fileURLWithPath: path), fileType: .mov)
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 640, AVVideoHeightKey: 360])
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height])
         let frames = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
         writer.add(input)
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
-        for number in 0..<30 {
+        for number in 0..<seconds.count * 10 {
             var made: CVPixelBuffer?
-            CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_32BGRA, [kCVPixelBufferCGBitmapContextCompatibilityKey: true] as CFDictionary, &made)
+            CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, [kCVPixelBufferCGBitmapContextCompatibilityKey: true] as CFDictionary, &made)
             guard let frame = made else { throw CocoaError(.fileWriteUnknown) }
             CVPixelBufferLockBaseAddress(frame, [])
-            let context = CGContext(
-                data: CVPixelBufferGetBaseAddress(frame), width: 640, height: 360, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(frame),
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-            context?.setFillColor(number / 10 == 1 ? CGColor(red: 1, green: 0.6, blue: 0.1, alpha: 1) : CGColor(red: 0.1, green: 0.4, blue: 0.5, alpha: 1))
-            context?.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
-            if number / 10 == 2 {
-                context?.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-                context?.fill(CGRect(x: 180, y: 100, width: 280, height: 160))
-            }
+            if let context = CGContext(
+                data: CVPixelBufferGetBaseAddress(frame), width: width, height: height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(frame),
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) { seconds[number / 10](context) }
             CVPixelBufferUnlockBaseAddress(frame, [])
             while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
             frames.append(frame, withPresentationTime: CMTime(value: CMTimeValue(number), timescale: 10))
@@ -92,6 +114,46 @@ private struct Sandbox {
     }
 
     func remove() { try? FileManager.default.removeItem(atPath: root) }
+}
+
+/// For a sample recording.
+private struct ShopPage: View {
+    enum Step { case cart, card, paying, declined }
+    let step: Step
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Text("Corner Shop").font(.system(size: 34, weight: .bold))
+            VStack(alignment: .leading, spacing: 18) {
+                Text(step == .cart ? "Your cart" : "Pay by card").font(.system(size: 28, weight: .semibold))
+                if step == .cart {
+                    line("Teapot, green", "$38.00")
+                    line("Two cups", "$14.00")
+                } else {
+                    field("Card number", "4000 0000 0000 0002")
+                    field("Name on the card", "Sam Sample")
+                }
+                line("Total", "$52.00").fontWeight(.semibold)
+                if step == .declined {
+                    Text("Your card was declined. Error 402").foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(red: 0.75, green: 0.2, blue: 0.17), in: .rect(cornerRadius: 8))
+                }
+                Text(step == .cart ? "Check out" : step == .paying ? "Paying…" : "Pay now").fontWeight(.semibold).foregroundStyle(.white).padding(.horizontal, 28).padding(.vertical, 14)
+                    .background(step == .paying ? Color.gray : Color(red: 0.16, green: 0.38, blue: 0.7), in: .rect(cornerRadius: 8))
+            }
+            .padding(30).frame(width: 720, alignment: .leading).background(.white, in: .rect(cornerRadius: 14))
+        }
+        .font(.system(size: 20)).foregroundStyle(.black)
+        .frame(width: 1280, height: 800).background(Color(red: 0.93, green: 0.92, blue: 0.89))
+    }
+
+    private func line(_ what: String, _ price: String) -> some View { HStack { Text(what); Spacer(); Text(price) } }
+
+    private func field(_ name: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(name).font(.system(size: 16)).foregroundStyle(.gray)
+            Text(text).padding(12).frame(maxWidth: .infinity, alignment: .leading).overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.gray) }
+        }
+    }
 }
 
 /// Runs something that takes its time, and keeps the main queue going meanwhile.
@@ -162,11 +224,12 @@ enum SelfCheck {
             try checkPins(box, check)
             try checkFixes(box, check)
             try checkPacks(box, check)
+            try checkSteps(box, check)
             try checkWords(check)
             try checkQuitting(check)
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 33
+        return failed == 0 && passed == 36
     }
 
     private static func checkPins(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
@@ -253,6 +316,23 @@ enum SelfCheck {
         check("a note in a pack is saved when Puddle quits", (try? String(contentsOfFile: note, encoding: .utf8)) == "First and second")
     }
 
+    private static func checkSteps(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
+        let film = box.desktop + "/Window.mov"
+        try wait { () -> Result<Void, any Error> in do { return .success(try await box.filmOfAWindow(film)) } catch { return .failure(error) } }.get()
+        let path = try box.pond.add(film, now: .now), scratch = Scratch(folder: box.root + "/Steps")
+        guard let recording = try box.pond.look(now: .now).first(where: { $0.path == path }) else { return }
+        let steps = wait { await scratch.steps(of: recording) }
+        check("a recording has a still for each change, also back to what was there", steps.count == 4 && zip(steps, 0...).allSatisfy { Int($0.seconds) == $1 })
+        let kept = try box.pond.keep(path)
+        let there = try box.pond.look(now: .now)
+        wait { await scratch.forget(allBut: there) }
+        let again = wait { () -> [Still] in if let moved = there.first(where: { $0.path == kept }) { await scratch.steps(of: moved) } else { [] } }
+        check("its stills stay where they are when it is kept", !steps.isEmpty && again == steps && steps.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+        try box.pond.discard(kept)
+        wait { await scratch.forget(allBut: []) }
+        check("and go when it goes", steps.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
+    }
+
     private static func checkPacks(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
         let path = try wait { () -> Result<String, any Error> in do { return .success(try await box.makePack()) } catch { return .failure(error) } }.get()
         let pack = try box.pond.lookAtPacks()[0]
@@ -309,6 +389,26 @@ enum Picture {
         return draw(CompareView(fix: fix, before: old, after: new) { _ in }, size: CompareWindows.size(for: new, on: NSSize(width: 1440, height: 900)), isDark: isDark, to: path)
     }
 
+    /// The window with the stills of a made-up recording.
+    static func stills(to path: String, isDark: Bool) -> Bool {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        guard let box = try? Sandbox() else { return false }
+        defer { box.remove() }
+        let film = box.pond.captures + "/Screen Recording 2026-12-27 at 10.15.30.mov", scratch = Scratch(folder: box.root + "/Scratch")
+        guard wait(for: { (try? await box.filmOfAShop(film)) != nil }), let recording = try? box.pond.look(now: .now).first else { return false }
+        let steps = wait { await scratch.steps(of: recording) }
+        print(recording.stepText(steps))
+        return draw(StillsView(board: StillsBoard(recording, stills: steps), scratch: scratch), size: StillsWindows.size, isDark: isDark, to: path)
+    }
+
+    /// The made-up recording itself, to try things with.
+    static func film(to path: String) -> Bool {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        guard !FileManager.default.fileExists(atPath: path), let box = try? Sandbox() else { return false }
+        defer { box.remove() }
+        return wait { (try? await box.filmOfAShop(path)) != nil }
+    }
+
     /// The PDF of a made-up pack.
     static func report(to path: String) -> Bool {
         guard let box = try? Sandbox() else { return false }
@@ -321,7 +421,7 @@ enum Picture {
         }
     }
 
-    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, update: Bool = false, latest: Bool = false, packs: Packs, query: String) -> Bool {
+    static func take(to path: String, isDark: Bool, isNew: Bool, isEmpty: Bool, update: Bool = false, latest: Bool = false, recording: Bool = false, packs: Packs, query: String) -> Bool {
         if update { Updates.shared.pretend("0.2.0") }
         if latest { Updates.shared.pretend(.latest("0.2.0")) }
         NSApplication.shared.setActivationPolicy(.prohibited)
@@ -333,7 +433,11 @@ enum Picture {
         ]
         // Somebody new has nothing in the puddle yet.
         for (name, age, color) in isNew || isEmpty ? [] : samples {
-            guard let made = try? box.make(name, color: color) else { return false }
+            var made = box.desktop + "/Screen Recording 2026-12-27 at 10.15.30.mov"
+            if recording, age == 0 { guard wait(for: { (try? await box.filmOfAShop(made)) != nil }) else { return false } } else {
+                guard let picture = try? box.make(name, color: color) else { return false }
+                made = picture
+            }
             try? FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -age * Drying.day)], ofItemAtPath: made)
             _ = try? box.pond.add(made, now: Date(timeIntervalSinceNow: -age * Drying.day))
         }

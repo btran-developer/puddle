@@ -28,13 +28,20 @@ actor Scratch {
     // MARK: Stills
 
     /// The moments of a recording that look most different, as small pictures. Empty when it can't be read.
-    func stills(of recording: Capture) async -> [Still] {
+    func stills(of recording: Capture) async -> [Still] { await stills(of: recording, isEachStep: false) }
+
+    /// One for each time the screen really changed.
+    func steps(of recording: Capture) async -> [Still] { await stills(of: recording, isEachStep: true) }
+
+    private static let stepsMark = "-steps"
+
+    private func stills(of recording: Capture, isEachStep: Bool) async -> [Still] {
         guard recording.kind == .recording, let key = Self.key(recording) else { return [] }
-        let done = stills + "/" + key
+        let done = stills + "/" + key + (isEachStep ? Self.stepsMark : "")
         if let found = Self.list(done) { return found }
         let part = stills + "/." + UUID().uuidString
         guard (try? make(part)) != nil else { return [] }
-        await Self.write(recording.url, to: part)
+        await Self.write(recording.url, isEachStep: isEachStep, to: part)
         // Somebody else can have made the same ones meanwhile.
         if (try? FileManager.default.moveItem(atPath: part, toPath: done)) == nil { try? FileManager.default.removeItem(atPath: part) }
         return Self.list(done) ?? []
@@ -85,14 +92,14 @@ actor Scratch {
     func forget(allBut captures: [Capture]) {
         forgetMarked(allBut: captures)
         guard let there = try? FileManager.default.contentsOfDirectory(atPath: stills), !there.isEmpty else { return }
-        let wanted = Set(captures.filter { $0.kind == .recording }.compactMap(Self.key))
+        let wanted = Set(captures.filter { $0.kind == .recording }.compactMap(Self.key).flatMap { [$0, $0 + Self.stepsMark] })
         for name in there where !name.hasPrefix(".") && !wanted.contains(name) { try? FileManager.default.removeItem(atPath: stills + "/" + name) }
     }
 
-    /// Changes when the recording does.
+    /// Changes when the recording does, and not when it only moves, or pictures that somebody was just given would go when a capture is kept.
     private static func key(_ recording: Capture) -> String? {
-        guard let about = try? FileManager.default.attributesOfItem(atPath: recording.path), let modified = about[.modificationDate] as? Date else { return nil }
-        let text = "\(recording.path) \(about[.size] as? NSNumber ?? 0) \(modified.timeIntervalSince1970)"
+        guard let about = try? FileManager.default.attributesOfItem(atPath: recording.path), let modified = about[.modificationDate] as? Date, let number = about[.systemFileNumber] as? NSNumber else { return nil }
+        let text = "\(number) \(about[.size] as? NSNumber ?? 0) \(modified.timeIntervalSince1970)"
         return hash(text)
     }
 
@@ -107,7 +114,7 @@ actor Scratch {
             .sorted { $0.seconds < $1.seconds }
     }
 
-    @concurrent private nonisolated static func write(_ recording: URL, to folder: String) async {
+    @concurrent private nonisolated static func write(_ recording: URL, isEachStep: Bool, to folder: String) async {
         let movie = AVURLAsset(url: recording)
         guard let duration = try? await movie.load(.duration).seconds else { return }
         let generator = AVAssetImageGenerator(asset: movie)
@@ -118,12 +125,12 @@ actor Scratch {
         func picture(_ seconds: Double) async -> CGImage? { try? await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image }
         // Only the tiny ones stay in memory. The chosen few are read again.
         var times: [Double] = [], looks: [[UInt8]] = []
-        for time in Still.moments(duration: duration) {
+        for time in Still.moments(duration: duration, most: isEachStep ? Still.mostStepMoments : 60) {
             guard let image = await picture(time), let look = tiny(image) else { continue }
             times.append(time)
             looks.append(look)
         }
-        for index in Still.choose(looks) {
+        for index in isEachStep ? Still.steps(looks) : Still.choose(looks) {
             guard let image = await picture(times[index]) else { continue }
             let file = URL(fileURLWithPath: "\(folder)/\(Int(times[index] * 1000)).jpg")
             guard let out = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { continue }
