@@ -11,6 +11,28 @@ import Testing
         #expect(Search.matches("resume", name: "Résumé.png", text: nil))
     }
 
+    @Test func theIndexFindsWhatASearchFinds() {
+        let captures = (0..<4).map { Capture(path: "/p/\($0)/Résumé \($0).png", kind: .screenshot, isKept: false, taken: start, stamp: nil) }
+        var texts = [captures[0].path: "Payment declined", captures[1].path: "Zahlung", captures[2].path: "PAYMENT"], index = Search.Index()
+        for query in ["", " ", "payment", "resume 3", "declined payment", "nothing", "payment"] {
+            #expect(index.matching(query, in: captures, texts: texts) == captures.filter { Search.matches(query, name: $0.name, text: texts[$0.path]) }, "\(query)")
+        }
+        // Read again, or read late.
+        (texts[captures[0].path], texts[captures[3].path]) = ("Refund", "Payment")
+        #expect(index.matching("payment", in: captures, texts: texts) == [captures[2], captures[3]])
+        index.forget(allBut: [captures[2]])
+        #expect(index.count == 1)
+    }
+
+    /// The file in Application Support as Puddle 0.1.0 wrote it.
+    @Test func readsTheFileOfTheFirstVersion() throws {
+        let file = #"{"entries":[{"text":"one","print":{"size":10,"name":"a.png","modified":1800000000000}}]}"#
+        let reading = try JSONDecoder().decode(Reading.self, from: Data(file.utf8))
+        #expect(reading.text(of: .init(name: "a.png", size: 10, modified: start)) == "one")
+        let again = try JSONSerialization.jsonObject(with: JSONEncoder().encode(reading)) as? NSDictionary
+        #expect(again == (try JSONSerialization.jsonObject(with: Data(file.utf8)) as? NSDictionary))
+    }
+
     @Test func showsTheLineThatMatched() {
         #expect(Search.line("card", in: "Payment declined\n  Try another card") == "Try another card")
         #expect(Search.line("checkout", in: "Payment declined") == nil)

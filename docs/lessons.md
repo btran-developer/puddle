@@ -43,6 +43,9 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   it when its turn comes. Nothing catches this: it needs two agents and a real question. (`AgentDesk.answerAll`)
 - **A pull request on top of another merges into that one's branch, not into `main`.** After the first was merged, the next still pointed at its old branch. → Point the next one at `main` right away.
 - **GitHub can call a stacked pull request conflicted when it isn't.** After the ones below it were merged, it said "dirty" while git merged `main` without a conflict. → Merge `main` into the branch and push.
+- **What takes no time with 20 captures can take half a second with 5,000.** Every text was folded for the list each time it was drawn, also with nothing typed, every file on the Desktop was asked for its attributes, and known words were
+  looked up in a list, once for each capture. → Try a change to looking, reading or searching with thousands, on a Mac: asking about files is 3 to 5 times slower there than on Linux.
+- **An empty capture file made Puddle look every second, for good,** because it waited for the file to fill. → Waiting needs an end. (`Collector.patience`)
 - **A `hashValue` of `Data` says nothing about whether two pictures are the same.** It covers only the first bytes, so a test found that the menu bar label never changed, though it did. → Compare the data itself,
   and doubt a test that gives the same answer for everything.
 - **The menu bar label is drawn again after every look,** also when nothing in it changed. → `MenuBarFrog` keeps each icon it made. There are only seven.
