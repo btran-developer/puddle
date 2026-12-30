@@ -319,7 +319,7 @@ final class AppState {
         guard !there.isEmpty else { return showWarned() }
         Task {
             let problem = await keeper.change(there) { try $0.keep($1) }
-            say(problem)
+            tellProblem(problem)
             refresh()
             // Without a window, nobody would see that it went wrong.
             if problem != nil { showWarned() }
