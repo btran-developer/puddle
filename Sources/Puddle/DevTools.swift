@@ -94,6 +94,27 @@ private struct Sandbox {
         if writer.status != .completed { throw writer.error ?? CocoaError(.fileWriteUnknown) }
     }
 
+    /// A list of made-up orders, much taller than a screen.
+    func makeTall(_ name: String) throws -> String {
+        let width = 1000, height = 6000, path = desktop + "/" + name
+        let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
+        NSColor.white.setFill()
+        NSRect(x: 0, y: 0, width: width, height: height).fill()
+        let look: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 26), .foregroundColor: NSColor.black]
+        for (number, top) in zip(1..., stride(from: 20, to: height - 40, by: 60)) {
+            // Counted from the bottom here.
+            let y = CGFloat(height - top - 40)
+            for (x, text) in [(40.0, "Order \(1000 + number)"), (320, ["Teapot, green", "Two cups", "Sugar bowl"][number % 3]), (700, "$\(12 + number * 7 % 40).00")] { (text as NSString).draw(at: NSPoint(x: x, y: y), withAttributes: look) }
+            NSColor.lightGray.setFill()
+            NSRect(x: 40, y: y - 8, width: 920, height: 1).fill()
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        try image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+        return path
+    }
+
     /// A pack as somebody could have made it, without its recording when that can't be written.
     func makePack() async throws -> String {
         let pack = try pond.startPack("Checkout bug")
@@ -410,11 +431,14 @@ enum Picture {
     }
 
     /// The PDF of a made-up pack.
-    static func report(to path: String) -> Bool {
+    /// - Parameter hasTall: with a picture that is much taller than a page.
+    static func report(to path: String, hasTall: Bool) -> Bool {
         guard let box = try? Sandbox() else { return false }
         defer { box.remove() }
         return wait {
-            guard (try? await box.makePack()) != nil, let pack = try? box.pond.lookAtPacks().first else { return false }
+            guard let folder = try? await box.makePack() else { return false }
+            if hasTall, (try? box.pond.add(box.makeTall("All orders.png"), toPack: folder)) == nil { return false }
+            guard let pack = try? box.pond.lookAtPacks().first else { return false }
             let stills = await Scratch(folder: box.root + "/Scratch").stills(of: pack.captures)
             print(pack.text(stills: stills))
             return await PackReport.write(pack, stills: stills, to: URL(fileURLWithPath: path))
