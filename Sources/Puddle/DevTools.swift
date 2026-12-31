@@ -497,6 +497,12 @@ enum Picture {
         return draw(StillsView(board: StillsBoard(recording, stills: steps), scratch: scratch), size: StillsWindows.size, isDark: isDark, to: path)
     }
 
+    /// About Puddle for the app that this is run from.
+    static func about(to path: String, isDark: Bool) -> Bool {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        return draw(AboutView(build: .current, place: (Bundle.main.bundlePath as NSString).abbreviatingWithTildeInPath), size: nil, isDark: isDark, to: path)
+    }
+
     /// The icon in the menu bar with each of its signs, three times as large.
     static func menuBar(to path: String, isDark: Bool) -> Bool {
         NSApplication.shared.setActivationPolicy(.prohibited)

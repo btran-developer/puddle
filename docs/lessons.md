@@ -36,6 +36,8 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
 - **A question that takes the keyboard can be answered by accident,** when somebody is typing and presses Return. → The first button, which Return presses, is always the one that changes nothing. (`AgentDesk.ask`)
 - **An agent can run with another `TMPDIR`.** Then it and the app would look for each other in two places. → `Mailbox.standard` asks macOS for the folder instead of the environment.
 - **Two copies of Puddle that run at once share everything:** the folder, the settings and the questions of agents. → Quit one before starting a test version.
+- **Nobody could tell which Puddle was running.** A release and a test build can have the same version, icon and name, and the version stood nowhere. → The menu says it, with "Test Build" for everything that `ship.sh` didn't make, and `build.sh` writes the commit and the time into each app. (`Build`)
+  A draft and the version published from it are the same file, so nothing in the app can tell those two apart.
 - **A question inside a Swift task stops everything else.** `runModal` in a task holds the main queue: with one open, the main queue and other tasks got 0 of 20 turns, so Puddle would have caught nothing for up to
   2 minutes. Its buttons and the timer still work, which hides it. → Start it with `RunLoop.main.perform` and wait for the answer. (`AgentDesk.ask`)
 - **An alert can be tried without showing it.** Give its window `alphaValue = 0` and the app the activation policy `.prohibited`. → Test questions like that, not on somebody's screen.
