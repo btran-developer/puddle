@@ -254,7 +254,7 @@ enum SelfCheck {
             try checkAgents(check)
         } catch { check("no error: \(error)", false) }
         print("\(passed) passed, \(failed) failed")
-        return failed == 0 && passed == 40
+        return failed == 0 && passed == 41
     }
 
     private static func checkPins(_ box: Sandbox, _ check: (String, Bool) -> Void) throws {
@@ -445,6 +445,7 @@ enum SelfCheck {
         let isCut = tall.map { $0.pageCount == 6 && ["Part 1 of 11", "Part 11 of 11"].allSatisfy(($0.string ?? "").contains) } ?? false
         check("a report holds the notes, and a tall picture in parts", isCut && report.map { $0.pageCount > 0 && ["Checkout bug", "never finishes", "saved card", "At 0:01"].allSatisfy(($0.string ?? "").contains) } ?? false)
         wait { await scratch.forget(allBut: []) }
+        check("the tabs open at one height, with their pictures", Picture.tabs(to: nil))
         check("stills go with their recording", found.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
     }
 }
@@ -572,6 +573,65 @@ enum Picture {
         }
         if undo, let one = state.look.captures.dropFirst().first { state.discard(one) }
         return draw(PanelView(state: state, query: query, tab: packs == .none ? .puddle : .packs, openedPack: packs == .inside ? shownPacks.first?.path : nil), size: nil, isDark: isDark, to: path)
+    }
+
+    /// What somebody sees when they go through the tabs: each one right after the click, and a second later.
+    /// - Returns: whether the window kept its height and no picture was missing. Prints what it saw.
+    static func tabs(to path: String?, isDark: Bool = false) -> Bool {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        guard let box = try? Sandbox(), let settings = UserDefaults(suiteName: "dev.btran.puddle.picture") else { return false }
+        defer { box.remove(); settings.removePersistentDomain(forName: "dev.btran.puddle.picture") }
+        let colors: [NSColor] = [.systemTeal, .systemOrange, .systemIndigo, .systemPink, .systemGreen]
+        for number in 0..<12 {
+            guard let made = try? box.make("Order \(number + 1).png", color: colors[number % colors.count]), let new = try? box.pond.add(made, now: Date(timeIntervalSinceNow: Double(-number) * 3600)) else { return false }
+            if number > 9 { _ = try? box.pond.keep(new) }
+        }
+        guard wait(for: { (try? await box.makePack()) != nil }), let packs = try? box.pond.lookAtPacks(), let captures = try? box.pond.look(now: .now) else { return false }
+        settings.set(Date.now, forKey: "turnedOn")
+        let state = AppState(pond: box.pond, settings: settings, notices: nil)
+        state.showSample(captures + packs.flatMap(\.captures), packs: packs, words: [:])
+        let host = NSHostingController(rootView: PanelView(state: state).background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
+        host.sizingOptions = [.preferredContentSize]
+        let window = NSWindow(contentViewController: host)
+        window.styleMask = [.borderless]
+        window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+        func run(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+        func shot() -> NSBitmapImageRep? {
+            guard let image = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) else { return nil }
+            host.view.cacheDisplay(in: host.view.bounds, to: image)
+            return image
+        }
+        func find(_ view: NSView) -> NSSegmentedControl? { view as? NSSegmentedControl ?? view.subviews.lazy.compactMap(find).first }
+        run(3)
+        guard let picker = find(host.view) else { print("no tabs found"); return false }
+        var shots: [(String, NSBitmapImageRep)] = [], isSteady = true
+        let height = window.frame.height
+        for (name, segment) in [("Kept", 1), ("Packs", 2), ("In the puddle", 0)] {
+            picker.selectedSegment = segment
+            _ = picker.sendAction(picker.action, to: picker.target)
+            // One turn, as short as SwiftUI needs to draw the new tab.
+            run(0.001)
+            host.view.layoutSubtreeIfNeeded()
+            guard let first = shot() else { return false }
+            let early = window.frame.height
+            run(1)
+            guard let later = shot() else { return false }
+            let isSame = first.size == later.size && first.tiffRepresentation == later.tiffRepresentation
+            if !isSame || early != height || window.frame.height != height { isSteady = false }
+            if path != nil { print("\(name): \(Int(early)) points high at first, \(Int(window.frame.height)) later, before \(Int(height)). \(isSame ? "Nothing changed after the first look." : "It changed after the first look.")") }
+            shots += [("\(name), at once", first), ("\(name), a second later", later)]
+        }
+        guard let path else { return isSteady }
+        let strip = HStack(alignment: .top, spacing: 16) {
+            ForEach(shots, id: \.0) { name, image in
+                VStack(spacing: 8) {
+                    Text(name).font(.headline)
+                    Image(decorative: image.cgImage!, scale: CGFloat(image.pixelsWide) / image.size.width).border(.gray)
+                }
+            }
+        }
+        .padding(16)
+        return draw(strip, size: nil, isDark: isDark, to: path)
     }
 
     /// - Parameter size: Nothing for as large as it wants to be.

@@ -15,6 +15,7 @@ enum Main {
         if let index = arguments.firstIndex(of: "--compare"), arguments.indices.contains(index + 1) { exit(Picture.compare(to: arguments[index + 1], isDark: arguments.contains("--dark"), results: arguments.contains("--results")) ? 0 : 1) }
         if let index = arguments.firstIndex(of: "--stills"), arguments.indices.contains(index + 1) { exit(Picture.stills(to: arguments[index + 1], isDark: arguments.contains("--dark")) ? 0 : 1) }
         if let index = arguments.firstIndex(of: "--menu-bar"), arguments.indices.contains(index + 1) { exit(Picture.menuBar(to: arguments[index + 1], isDark: arguments.contains("--dark")) ? 0 : 1) }
+        if let index = arguments.firstIndex(of: "--tabs"), arguments.indices.contains(index + 1) { exit(Picture.tabs(to: arguments[index + 1], isDark: arguments.contains("--dark")) ? 0 : 1) }
         if let index = arguments.firstIndex(of: "--film"), arguments.indices.contains(index + 1) { exit(Picture.film(to: arguments[index + 1]) ? 0 : 1) }
         if let index = arguments.firstIndex(of: "--report"), arguments.indices.contains(index + 1) { exit(Picture.report(to: arguments[index + 1], hasTall: arguments.contains("--tall")) ? 0 : 1) }
         if let first = arguments.dropFirst().first, TestTools.options.contains(first) { exit(TestTools.run(Array(arguments.dropFirst()))) }

@@ -132,3 +132,8 @@ What went wrong or surprised somebody, why, and what to do instead. Mark a guess
   → Read the check's message before looking for a fault, then run that job again. The second try got a Mac at once and took under 3 minutes.
 - **The times below the stills were hard to read in the light window.** `.secondary` is a see-through gray, and on `underPageBackgroundColor`, which is a middle gray there, little of it is left. In the dark window it looked fine.
   → Words on that background take the ordinary text color. Look at a new window in light and dark.
+- **Going through the tabs blinked,** as Bill's recording showed. Frame by frame it was two things. Each tab had a height of its own, and macOS resizes the menu bar's window in steps: the old outline stayed behind, or a long list was cut off at first.
+  And each row asked for its small picture anew, so all of them were gray for a moment. → The room below the tabs goes by everything there is (`ListRoom`), and `Thumbnail` keeps the pictures it made. `Puddle --tabs out.png` shows both faults, and the self-check looks for them.
+  Whatever else changes the window's height, such as a notice or the Undo line, can still show that outline.
+- **One still a second would have missed the blink.** It lasted a tenth of a second to half a second. → Go through every frame of a recording, and look at those that differ from the one before.
+- **A build stopped without a word after "41 passed, 0 failed".** The self-check also counts how many checks there should be, so a new one fails the build until `passed ==` in `SelfCheck.run` has the new number. → Raise it with each new check, and look for "built" at the end, not for "0 failed".
