@@ -21,12 +21,11 @@ struct PacksView: View {
             let packs = state.packs(matching: query)
             if packs.isEmpty {
                 Text(state.look.packs.isEmpty ? "A pack gathers captures and notes for one job, to hand to a teammate or an agent." : "No pack has these words.")
-                    .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24).frame(maxWidth: .infinity, minHeight: 120)
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 2) { ForEach(packs) { pack in PackRow(state: state, pack: pack) { opened = pack.path } } }.padding(.horizontal, 6).padding(.bottom, 6)
                 }
-                .frame(height: min(CGFloat(packs.count) * 58 + 6, 360))
             }
         }
     }
@@ -106,7 +105,7 @@ private struct PackView: View {
                     // Not lazy, so that its height is known.
                     VStack(spacing: 8) { ForEach(pack.items) { PackItemRow(item: $0, state: state) } }
                 }
-                .frame(maxHeight: 330).fixedSize(horizontal: false, vertical: true)
+                .frame(maxHeight: 310).fixedSize(horizontal: false, vertical: true)
             }
             if !pack.others.isEmpty {
                 Text("Also in the folder: " + pack.others.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

@@ -99,11 +99,23 @@ struct PanelView: View {
             Text("Packs").tag(Tab.packs)
         }
         .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 12).padding(.bottom, 8)
-        if tab != .packs || !state.look.packs.contains(where: { $0.path == openedPack }) {
-            TextField("Search names and the text inside", text: $query)
-                .textFieldStyle(.roundedBorder).padding(.horizontal, 12).padding(.bottom, 8)
+        VStack(alignment: .leading, spacing: 0) {
+            if tab != .packs || !state.look.packs.contains(where: { $0.path == openedPack }) {
+                TextField("Search names and the text inside", text: $query)
+                    .textFieldStyle(.roundedBorder).padding(.horizontal, 12).padding(.bottom, 8)
+            }
+            if tab == .packs { PacksView(state: state, query: query, opened: $openedPack) } else { captureList }
         }
-        if tab == .packs { PacksView(state: state, query: query, opened: $openedPack) } else { captureList }
+        .frame(height: ListRoom.height(puddle: loose(kept: false), lastDay: state.nearlyDry, kept: loose(kept: true), hasPacks: !state.look.packs.isEmpty), alignment: .top)
+        .task(id: firstOnes) { await Thumbnail.prepare(firstOnes) }
+    }
+
+    /// Without those in packs, which these two lists don't show.
+    private func loose(kept isKept: Bool) -> Int { state.look.captures.count { $0.isKept == isKept && $0.pack == nil } }
+
+    /// What each tab shows first, so that its pictures are there when somebody goes to it.
+    private var firstOnes: [Capture] {
+        [false, true].flatMap { isKept in state.look.captures.lazy.filter { $0.isKept == isKept && $0.pack == nil }.prefix(8) } + state.look.packs.prefix(8).compactMap(\.captures.first)
     }
 
     @ViewBuilder private var captureList: some View {
@@ -113,7 +125,7 @@ struct PanelView: View {
         let others = soon.isEmpty ? captures : captures.filter { !$0.isOnLastDay(now: now) }
         if captures.isEmpty {
             Text(isSearching ? nothingFound : tab == .kept ? "Captures you keep show up here." : "New captures show up here.")
-                .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
+                .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 LazyVStack(spacing: 2) {
@@ -126,7 +138,6 @@ struct PanelView: View {
                 }
                 .padding(.horizontal, 6).padding(.bottom, 6)
             }
-            .frame(height: min(CGFloat(captures.count) * 58 + CGFloat(soon.isEmpty ? 0 : others.isEmpty ? 1 : 2) * 24 + 6, 420))
         }
     }
 
@@ -306,6 +317,13 @@ private struct Row: View {
 struct Thumbnail: View {
     let capture: Capture
     @State private var picture: CGImage?
+    /// The last picture of each, because a row is made anew each time its tab opens, and would be gray for a moment.
+    private static let made = { let cache = NSCache<NSString, CGImage>(); cache.countLimit = 300; return cache }()
+
+    init(capture: Capture) {
+        self.capture = capture
+        _picture = State(initialValue: Self.made.object(forKey: capture.path as NSString))
+    }
 
     var body: some View {
         ZStack {
@@ -314,7 +332,25 @@ struct Thumbnail: View {
             if capture.kind == .recording { Image(systemName: "play.circle.fill").foregroundStyle(.white, .black.opacity(0.5)) }
         }
         .frame(width: 60, height: 42).clipShape(.rect(cornerRadius: 5))
-        .task(id: capture.path) { picture = await Self.make(capture.url) }
+        // Also when there is one, because somebody may have changed the file.
+        .task(id: capture.path) {
+            let new = await Self.make(capture.url)
+            guard !Task.isCancelled else { return }
+            picture = new
+            Self.keep(new, for: capture)
+        }
+    }
+
+    /// Before anybody sees them.
+    static func prepare(_ captures: [Capture]) async {
+        for capture in captures where made.object(forKey: capture.path as NSString) == nil {
+            if Task.isCancelled { return }
+            keep(await make(capture.url), for: capture)
+        }
+    }
+
+    private static func keep(_ picture: CGImage?, for capture: Capture) {
+        if let picture { made.setObject(picture, forKey: capture.path as NSString) } else { made.removeObject(forKey: capture.path as NSString) }
     }
 
     @concurrent private nonisolated static func make(_ url: URL) async -> CGImage? {
