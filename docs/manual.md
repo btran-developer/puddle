@@ -203,6 +203,7 @@ You may move, rename and drag these files in Finder or any other app, and Puddle
 - Your captures never leave your Mac by Puddle's doing. There is no account and no cloud.
 - Puddle goes on the internet for one thing: once a week it looks for a new version, and tells nothing about you. Switch it off with **Keep Puddle Up to Date** in the menu, or look at once with **Check for Updates…**.
 - A new version goes in when Puddle quits, or at once with **Restart Puddle**.
+- **About Puddle**, in the menu, says which version you have, such as 0.4.0. "Test Build" behind it means that somebody made this copy to try something, so it never gets updates. Choose it to see when and from which commit it was made, and which folder it was opened from.
 - **Read the Manual**, in the menu, opens this page in your browser.
 - To remove Puddle, first choose **Remove Puddle from Your Agents** if you told them. Then **Quit Puddle** and move it from Applications to the Trash. Your captures stay in `Pictures/Puddle`.
 
@@ -214,6 +215,7 @@ You may move, rename and drag these files in Finder or any other app, and Puddle
 | A capture isn't in the puddle | Look for the tray beside the frog: it has gone into the pack that is collecting. Press **Finish** when you are done with a pack |
 | Older captures stay on the Desktop | Press **Move into Puddle** |
 | The frog isn't in the menu bar | Open Puddle from Applications. If it was running, its window comes up. If it wasn't, the frog comes back |
+| You don't know which version is running | Open the menu. **About Puddle** has the number, and says so if it is a test build |
 | No warning a day before | Allow notifications for Puddle in System Settings. The window says the same |
 | The agent says that Puddle isn't open | Open Puddle, then ask again |
 | The agent says that it wasn't allowed | Wait 10 minutes, ask again, and allow it in Puddle's question |

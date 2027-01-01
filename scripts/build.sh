@@ -38,6 +38,12 @@ PLIST="$APP/Contents/Info.plist"
 cp scripts/Info.plist "$PLIST"
 # Updates go by this number, so it has to grow with every version.
 plutil -replace CFBundleVersion -string "$(plutil -extract CFBundleShortVersionString raw "$PLIST")" "$PLIST"
+# So that About Puddle can tell apart builds of the same version. A folder without git has no commit.
+plutil -insert PuddleMade -date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PLIST"
+if commit="$(git rev-parse --short=7 HEAD 2>/dev/null)"; then
+  plutil -insert PuddleCommit -string "$commit" "$PLIST"
+  if [[ -n "$(git status --porcelain)" ]]; then plutil -insert PuddleHasChanges -bool YES "$PLIST"; fi
+fi
 # Everything that keeps a test copy apart follows from this one line. See TestCopy.swift.
 if [[ -n "$TEST" ]]; then plutil -replace CFBundleIdentifier -string dev.btran.puddle.test "$PLIST"
 # Only a version made to be shared knows where to look for the next one, so that your own build is never replaced. scripts/ship.sh sets both.

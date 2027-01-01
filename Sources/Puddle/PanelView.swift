@@ -175,9 +175,10 @@ struct PanelView: View {
                 }
                 Divider()
                 Button("Read the Manual") { state.openManual() }
+                Button("About Puddle \(Build.current.name)") { AboutWindow.shared.show() }
                 Button("Quit Puddle") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: { Image(systemName: "ellipsis.circle") }
-                .menuIndicator(.hidden).fixedSize().help("Pause, open at login, agents, updates, manual and quit").accessibilityLabel("More")
+                .menuIndicator(.hidden).fixedSize().help("Pause, open at login, agents, updates, manual, version and quit").accessibilityLabel("More")
         }
         .buttonStyle(.borderless).menuStyle(.borderlessButton).padding(.horizontal, 12).padding(.vertical, 8)
     }
